@@ -29,8 +29,23 @@
     <form id="add-agent">
       <input id="agent-name" placeholder="Nama agent" required>
       <input id="agent-role" placeholder="Peran (Admin / Riset / Desain)" required>
+      <select id="agent-conn" title="Cara koneksi ke AI">
+        <option value="LOKAL">Lokal (simulasi)</option>
+        <option value="EMAIL">Email (penautan akun)</option>
+        <option value="API">API (API key)</option>
+      </select>
+      <select id="agent-provider" title="Provider AI">
+        <option value="GEMINI">Gemini (Gratis)</option>
+        <option value="GROQ">Groq (Gratis)</option>
+        <option value="OPENROUTER">OpenRouter (Gratis)</option>
+        <option value="OPENAI">OpenAI</option>
+        <option value="CLAUDE">Claude</option>
+        <option value="CUSTOM">Custom</option>
+      </select>
+      <input id="agent-email" placeholder="Email akun AI (mode Email)">
       <button type="submit">+ Tambah Akun Agent</button>
     </form>
+    <p class="hint">Versi web v2: chat di sini tetap simulasi lokal, tidak memanggil API AI. Koneksi AI hanya jalan di aplikasi Android.</p>
     <ul id="agents"></ul>
   </section>
   <section id="view-chat" hidden>
