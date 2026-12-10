@@ -58,6 +58,17 @@
   </div>
 
   <div class="card">
+    <h2>Data Bersama (GitHub) — Gratis</h2>
+    <p class="hint" id="sharedStatus">Memuat data bersama dari GitHub...</p>
+    <div id="sharedData"></div>
+    <div class="row">
+      <button onclick="muatDataBersama()">Muat Ulang Data Bersama</button>
+      <button class="ghost" onclick="window.open('https://github.com/ALNOTE09/kantor/issues/new?template=kelola-grup.md', '_blank')">Usulkan Perubahan (Issue GitHub)</button>
+    </div>
+    <p class="hint">Ini data yang dilihat semua orang: Bos, Lexi, dan anggota lain. Perubahan di panel bawah masih simulasi lokal di browser lo — biar masuk data bersama, usulkan lewat Issue di atas atau chat Lexi di WhatsApp, nanti Lexi yang memperbarui file ini di GitHub.</p>
+  </div>
+
+  <div class="card">
     <h2>Anggota Grup</h2>
     <div id="members"></div>
   </div>
@@ -382,6 +393,34 @@ function salin(teks) {
     prompt("Salin manual:", teks);
   }
 }
+async function muatDataBersama() {
+  const st = document.getElementById("sharedStatus");
+  const box = document.getElementById("sharedData");
+  try {
+    const r = await fetch("kelola-grup-data.json", { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    st.textContent = "Terhubung — data bersama dari GitHub. Terakhir update: " + d.terakhir_update + " oleh " + d.diperbarui_oleh + ".";
+    let html = "<p style='font-size:13px; margin:8px 0'><b>" + d.anggota.length + "/" + d.maks_anggota + " anggota bersama:</b> " +
+      d.anggota.map(a => a.nama + " (" + a.peran + ")").join(", ") + "</p>";
+    if (d.undangan_pending.length) {
+      html += "<p style='font-size:13px; margin:8px 0'><b>Undangan pending:</b> " + d.undangan_pending.length + "</p>";
+    }
+    if (d.chat.length) {
+      const c = d.chat[d.chat.length - 1];
+      html += "<p style='font-size:13px; margin:8px 0'><b>Chat terakhir:</b> " + c.dari + ": " + c.teks + "</p>";
+    }
+    if (d.riwayat.length) {
+      html += "<p style='font-size:12px; color:#9aa3b8; margin:8px 0'>" + d.riwayat[d.riwayat.length - 1] + "</p>";
+    }
+    box.innerHTML = html;
+  } catch (e) {
+    st.textContent = "Data bersama belum bisa dimuat di sini (halaman dibuka sebagai file lokal atau GitHub Pages belum selesai update). Panel bawah tetap bisa dicoba sebagai simulasi lokal.";
+    box.innerHTML = "";
+  }
+}
+muatDataBersama();
+setInterval(muatDataBersama, 30000);
 render();
 </script>
 </body>
