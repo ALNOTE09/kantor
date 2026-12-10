@@ -4,8 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
@@ -35,6 +38,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -225,6 +230,16 @@ fun AgentsScreen(viewModel: AppViewModel, onOpenChat: () -> Unit) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(agent.name, style = MaterialTheme.typography.titleMedium)
                                 Text("${agent.role} • ${agent.status}")
+                                // v2: jenis koneksi AI agent ini + status terakhirnya.
+                                Text(agent.connectionLabel(), style = MaterialTheme.typography.bodySmall)
+                                if (agent.connectionStatus == "GAGAL" && agent.lastError.isNotBlank()) {
+                                    Text(agent.lastError, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            if (agent.connectionType != "LOKAL") {
+                                IconButton(onClick = { viewModel.testConnection(agent) }) {
+                                    Icon(Icons.Default.Check, contentDescription = "Tes Koneksi")
+                                }
                             }
                             IconButton(onClick = { onOpenChat() }) {
                                 Icon(Icons.Default.OpenInNew, contentDescription = "Buka")
@@ -261,8 +276,8 @@ fun AgentsScreen(viewModel: AppViewModel, onOpenChat: () -> Unit) {
         AgentFormDialog(
             title = "Tambah Agent",
             onDismiss = { showAdd = false },
-            onSave = { name, role ->
-                viewModel.addAgent(name, role)
+            onSave = { name, role, connectionType, provider, email, apiKey, model ->
+                viewModel.addAgent(name, role, connectionType, provider, email, apiKey, model)
                 showAdd = false
             }
         )
@@ -272,9 +287,14 @@ fun AgentsScreen(viewModel: AppViewModel, onOpenChat: () -> Unit) {
             title = "Edit Agent",
             initialName = agent.name,
             initialRole = agent.role,
+            initialConnectionType = agent.connectionType,
+            initialProvider = agent.provider,
+            initialEmail = agent.email,
+            initialApiKey = agent.apiKey,
+            initialModel = agent.model,
             onDismiss = { editing = null },
-            onSave = { name, role ->
-                viewModel.editAgent(agent, name, role)
+            onSave = { name, role, connectionType, provider, email, apiKey, model ->
+                viewModel.editAgent(agent, name, role, connectionType, provider, email, apiKey, model)
                 editing = null
             }
         )
@@ -302,11 +322,21 @@ fun AgentFormDialog(
     title: String,
     initialName: String = "",
     initialRole: String = "",
+    initialConnectionType: String = "LOKAL",
+    initialProvider: String = "GEMINI",
+    initialEmail: String = "",
+    initialApiKey: String = "",
+    initialModel: String = "",
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit
+    onSave: (String, String, String, String, String, String, String) -> Unit
 ) {
     var name by remember { mutableStateOf(initialName) }
     var role by remember { mutableStateOf(initialRole) }
+    var connectionType by remember { mutableStateOf(initialConnectionType) }
+    var provider by remember { mutableStateOf(initialProvider) }
+    var email by remember { mutableStateOf(initialEmail) }
+    var apiKey by remember { mutableStateOf(initialApiKey) }
+    var model by remember { mutableStateOf(initialModel) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -322,12 +352,86 @@ fun AgentFormDialog(
                     label = { Text("Peran (mis. Admin, Riset, Desain)") },
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
+                // v2: cara agent terhubung ke AI — bisa dipilih per agent.
+                Text("Cara koneksi ke AI", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    listOf("LOKAL" to "Lokal", "EMAIL" to "Email", "API" to "API").forEach { (value, label) ->
+                        FilterChip(
+                            selected = connectionType == value,
+                            onClick = { connectionType = value },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Text("Provider AI", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    listOf(
+                        "GEMINI" to "Gemini (Gratis)",
+                        "GROQ" to "Groq (Gratis)",
+                        "OPENROUTER" to "OpenRouter (Gratis)",
+                        "OPENAI" to "OpenAI",
+                        "CLAUDE" to "Claude",
+                        "CUSTOM" to "Custom"
+                    ).forEach { (value, label) ->
+                        FilterChip(
+                            selected = provider == value,
+                            onClick = { provider = value },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                if (connectionType == "EMAIL") {
+                    OutlinedTextField(
+                        value = email, onValueChange = { email = it },
+                        label = { Text("Email akun AI") }, singleLine = true,
+                        placeholder = { Text("mis. agrotech092@gmail.com") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        "Buat API key pakai email ini di situs provider " +
+                            "(Gemini: Google AI Studio), lalu tempel key-nya di bawah. " +
+                            "Password email tidak pernah diminta.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (connectionType == "API" || connectionType == "EMAIL") {
+                    OutlinedTextField(
+                        value = apiKey, onValueChange = { apiKey = it },
+                        label = { Text("API key — disimpan di HP saja") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                OutlinedTextField(
+                    value = model, onValueChange = { model = it },
+                    label = { Text("Model (opsional, kosong = default)") },
+                    placeholder = {
+                        Text(
+                            if (provider == "CUSTOM") "nama model, atau base URL http://..."
+                            else "kosong = default"
+                        )
+                    },
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                if (connectionType == "LOKAL") {
+                    Text(
+                        "Mode Lokal: agent menjawab pakai simulasi di HP, belum pakai AI.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && role.isNotBlank(),
-                onClick = { onSave(name, role) }
+                onClick = { onSave(name, role, connectionType, provider, email, apiKey, model) }
             ) { Text("Simpan") }
         },
         dismissButton = {
