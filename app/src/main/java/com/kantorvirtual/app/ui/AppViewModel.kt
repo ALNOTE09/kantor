@@ -9,6 +9,7 @@ import com.kantorvirtual.app.data.AppDatabase
 import com.kantorvirtual.app.data.MessageEntity
 import com.kantorvirtual.app.data.TaskEntity
 import com.kantorvirtual.app.engine.AgentEngine
+import com.kantorvirtual.app.engine.LlmClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,7 +22,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = Room.databaseBuilder(
         application, AppDatabase::class.java, "kantor-virtual.db"
-    ).build()
+    ).fallbackToDestructiveMigration() // v1 -> v2: skema Agent berubah, data lama boleh dihapus
+        .build()
 
     val agents: StateFlow<List<AgentEntity>> =
         db.agentDao().observeAgents()
@@ -58,7 +60,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Refresh: baca ulang data lokal + catat waktu sinkron terakhir. */
+    /**
+     * Refresh: baca ulang data lokal, catat waktu sinkron terakhir, lalu
+     * tes koneksi tiap agent ONLINE yang punya apiKey — satu per satu,
+     * supaya tidak membanjiri API. Statusnya tersimpan di agent.
+     */
     fun refresh() {
         viewModelScope.launch {
             _busy.value = true
@@ -66,22 +72,112 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _lastSync.value = "Terakhir disinkron: " +
                 java.text.SimpleDateFormat("HH:mm, dd MMM yyyy", java.util.Locale("id"))
                     .format(java.util.Date())
+            agents.value.filter { it.status == "ONLINE" && it.hasAiConnection() }
+                .forEach { agent -> checkConnection(agent, announce = false) }
             _busy.value = false
         }
     }
 
-    /** Tambah akun agent baru. */
-    fun addAgent(name: String, role: String) {
+    /** Tambah akun agent baru, lengkap dengan cara koneksi AI-nya (v2). */
+    fun addAgent(
+        name: String,
+        role: String,
+        connectionType: String = "LOKAL",
+        provider: String = "GEMINI",
+        email: String = "",
+        apiKey: String = "",
+        model: String = ""
+    ) {
         viewModelScope.launch {
-            db.agentDao().insert(AgentEntity(name = name.trim(), role = role.trim()))
+            db.agentDao().insert(
+                AgentEntity(
+                    name = name.trim(), role = role.trim(),
+                    connectionType = connectionType, provider = provider,
+                    email = email.trim(), apiKey = apiKey.trim(), model = model.trim()
+                )
+            )
         }
     }
 
-    /** Edit nama / peran agent. */
-    fun editAgent(agent: AgentEntity, name: String, role: String) {
+    /** Edit agent, termasuk cara koneksi AI-nya (v2). */
+    fun editAgent(
+        agent: AgentEntity,
+        name: String,
+        role: String,
+        connectionType: String = agent.connectionType,
+        provider: String = agent.provider,
+        email: String = agent.email,
+        apiKey: String = agent.apiKey,
+        model: String = agent.model
+    ) {
         viewModelScope.launch {
-            db.agentDao().update(agent.copy(name = name.trim(), role = role.trim()))
+            // Ganti cara koneksi = status lama tidak berlaku lagi.
+            db.agentDao().update(
+                agent.copy(
+                    name = name.trim(), role = role.trim(),
+                    connectionType = connectionType, provider = provider,
+                    email = email.trim(), apiKey = apiKey.trim(), model = model.trim(),
+                    connectionStatus = "BELUM_DICEK", lastError = ""
+                )
+            )
         }
+    }
+
+    /**
+     * Tes koneksi AI satu agent (tombol Tes Koneksi / Refresh).
+     * Hasilnya disimpan di agent dan diumumkan sebagai pesan Sistem.
+     */
+    fun testConnection(agent: AgentEntity) {
+        viewModelScope.launch {
+            _busy.value = true
+            checkConnection(agent, announce = true)
+            _busy.value = false
+        }
+    }
+
+    /** Tes koneksi satu agent; kembalikan true kalau TERHUBUNG. */
+    private suspend fun checkConnection(agent: AgentEntity, announce: Boolean): Boolean {
+        val fresh = db.agentDao().getAgent(agent.id) ?: agent
+        if (!fresh.hasAiConnection()) {
+            val updated = fresh.copy(
+                connectionStatus = "GAGAL",
+                lastError = "API key belum diisi. Lengkapi di Edit Agent, Bos."
+            )
+            db.agentDao().update(updated)
+            if (announce) {
+                db.messageDao().insert(
+                    MessageEntity(
+                        agentId = fresh.id, senderName = "Sistem",
+                        text = "Tes koneksi ${fresh.name} gagal: API key belum diisi."
+                    )
+                )
+            }
+            return false
+        }
+        val result = LlmClient.testConnection(fresh)
+        val ok = result.isSuccess
+        val updated = if (ok) {
+            fresh.copy(connectionStatus = "TERHUBUNG", lastError = "")
+        } else {
+            fresh.copy(
+                connectionStatus = "GAGAL",
+                lastError = (result.exceptionOrNull()?.message ?: "Gagal").take(200)
+            )
+        }
+        db.agentDao().update(updated)
+        if (announce) {
+            db.messageDao().insert(
+                MessageEntity(
+                    agentId = fresh.id, senderName = "Sistem",
+                    text = if (ok) {
+                        "Tes koneksi ${fresh.name} berhasil: TERHUBUNG (${fresh.provider})."
+                    } else {
+                        "Tes koneksi ${fresh.name} gagal: ${updated.lastError}"
+                    }
+                )
+            )
+        }
+        return ok
     }
 
     /** Hapus agent beserta tugasnya (pesan chat tetap tersimpan). */
@@ -123,7 +219,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             db.messageDao().insert(
                 MessageEntity(agentId = null, senderName = "Bos", text = command)
             )
-            val replies = AgentEngine.respondTo(command, agents.value)
+            // v2: balasan penugasan lewat AI kalau agent itu sudah terhubung,
+            // kalau belum, tetap simulasi lokal seperti v1.
+            val replies = AgentEngine.respondToAsync(command, agents.value)
             replies.forEach { reply ->
                 reply.taskTitle?.let { title ->
                     db.taskDao().insert(TaskEntity(agentId = reply.agent.id, title = title))
