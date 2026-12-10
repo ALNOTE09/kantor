@@ -47,7 +47,7 @@ koneksinya bisa dipilih **per agent** — ada dua opsi:
 1. Di Edit Agent, pilih cara koneksi **API**, lalu pilih providernya.
 2. Tempel API key provider itu (Gemini / Groq / OpenRouter / OpenAI /
    Claude / server OpenAI-compatible sendiri), isi Model kalau mau model
-   tertentu (kosong = default: Gemini `gemini-2.0-flash`, Groq
+   tertentu (kosong = default: Gemini `gemini-3.8-flash`, Groq
    `openai/gpt-oss-120b`, OpenRouter `google/gemma-4-31b-it:free`,
    OpenAI `gpt-4o-mini`, Claude `claude-3-5-sonnet-20241022`).
 3. Simpan, lalu tekan **Tes Koneksi**. Tombol **Refresh** di atas juga
@@ -65,7 +65,7 @@ ini gratis dan tidak butuh kartu kredit — cukup daftar pakai email:
 
 | Provider | Cara dapat key gratis | Model default | Limit kasar* |
 |---|---|---|---|
-| Gemini (default) | Google AI Studio (aistudio.google.com) → login akun Google → Get API key | `gemini-2.0-flash` | Free tier AI Studio |
+| Gemini (default) | Google AI Studio (aistudio.google.com) → login akun Google → Get API key | `gemini-3.8-flash` | Free tier AI Studio |
 | Groq | groq.com → daftar pakai email → API Keys → buat key | `openai/gpt-oss-120b` | ~30 req/menit, 1.000 req/hari |
 | OpenRouter | openrouter.ai → daftar pakai email → Keys → buat key | `google/gemma-4-31b-it:free` | ~20 req/menit, 50 req/hari |
 
