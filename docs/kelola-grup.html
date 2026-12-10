@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kelola Grup — Kantor Virtual v3</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0b0f1a; color: #e8ecf4; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; padding: 20px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .sub { color: #8b93a7; font-size: 13px; margin-bottom: 18px; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+  .stat { background: #141a2b; border: 1px solid #26304a; border-radius: 12px; padding: 10px 14px; font-size: 13px; }
+  .stat b { display: block; font-size: 20px; color: #6ea8ff; }
+  .card { background: #121828; border: 1px solid #26304a; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 16px; margin-bottom: 12px; }
+  .member { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1f2942; }
+  .member:last-child { border-bottom: none; }
+  .ava { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex-shrink: 0; }
+  .info { flex: 1; min-width: 0; }
+  .info .name { font-weight: 600; }
+  .info .meta { color: #8b93a7; font-size: 12px; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 20px; font-weight: 700; }
+  .badge.ceo { background: #1d4ed8; color: #fff; }
+  .badge.spesialis { background: #0e7490; color: #fff; }
+  .badge.pengamat { background: #374151; color: #d1d5db; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  .dot.on { background: #22c55e; } .dot.idle { background: #f59e0b; }
+  select, input[type=text] { background: #0b0f1a; color: #e8ecf4; border: 1px solid #26304a; border-radius: 8px; padding: 7px 9px; font-size: 13px; }
+  button { background: #2563eb; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #1d4ed8; }
+  button.ghost { background: transparent; border: 1px solid #26304a; color: #cbd5e1; }
+  button.danger { background: #b91c1c; }
+  button.small { padding: 5px 10px; font-size: 12px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button.active { background: #1d4ed8; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .out { background: #0b0f1a; border: 1px dashed #3b82f6; border-radius: 10px; padding: 12px; margin-top: 10px; font-size: 13px; word-break: break-all; display: none; }
+  .out b { color: #6ea8ff; }
+  .pend { padding: 10px 0; border-bottom: 1px solid #1f2942; font-size: 13px; }
+  .pend:last-child { border-bottom: none; }
+  .log { font-size: 12px; color: #9aa3b8; line-height: 1.9; }
+  .log li { list-style: none; border-bottom: 1px solid #1a2236; padding: 2px 0; }
+  .hint { color: #8b93a7; font-size: 12px; margin-top: 8px; line-height: 1.6; }
+  .empty { color: #8b93a7; font-size: 13px; padding: 6px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Kelola Grup</h1>
+  <p class="sub">Grup chat 2 pr social &middot; Panel website &middot; Hanya Pemilik &amp; CEO yang bisa menambah akun</p>
+
+  <div class="stats">
+    <div class="stat"><b id="statAnggota">0/20</b>Anggota (5–20 per grup)</div>
+    <div class="stat"><b id="statPending">0</b>Undangan pending</div>
+    <div class="stat"><b id="statCeo">—</b>CEO aktif</div>
+  </div>
+
+  <div class="card">
+    <h2>Anggota Grup</h2>
+    <div id="members"></div>
+  </div>
+
+  <div class="card">
+    <h2>Tambah Akun</h2>
+    <div class="tabs">
+      <button id="tabLink" class="active" onclick="showTab('link')">Link Undangan</button>
+      <button id="tabKode" onclick="showTab('kode')">Kode Undangan</button>
+      <button id="tabLangsung" onclick="showTab('langsung')">Tambah Langsung</button>
+    </div>
+
+    <div id="paneLink">
+      <p class="hint">Buat link unik. Kirim link ini ke pemilik akun. Dia buka link, lihat nama grup &amp; peran, lalu ketuk "Gabung". Berlaku 24 jam, sekali pakai.</p>
+      <div class="row">
+        <label>Peran:
+          <select id="roleLink">
+            <option>Pengamat</option>
+            <option>Spesialis</option>
+          </select>
+        </label>
+        <button onclick="buatLink()">Buat Link Undangan</button>
+      </div>
+      <div class="out" id="outLink"></div>
+    </div>
+
+    <div id="paneKode" style="display:none">
+      <p class="hint">Buat kode 6 karakter. Pemilik akun masukkan kode ini di aplikasi/website, lalu konfirmasi. Berlaku 24 jam, sekali pakai.</p>
+      <div class="row">
+        <label>Peran:
+          <select id="roleKode">
+            <option>Pengamat</option>
+            <option>Spesialis</option>
+          </select>
+        </label>
+        <button onclick="buatKode()">Buat Kode Undangan</button>
+      </div>
+      <div class="out" id="outKode"></div>
+    </div>
+
+    <div id="paneLangsung" style="display:none">
+      <p class="hint">Ketik nama akun / ID, pilih peran, kirim permintaan. Pemilik akun terima permintaan di Muse-nya lalu Setuju / Tolak.</p>
+      <div class="row">
+        <input type="text" id="namaLangsung" placeholder="Nama akun, misal akun 7 rahmaa" style="flex:1; min-width:180px">
+        <select id="roleLangsung">
+          <option>Pengamat</option>
+          <option selected>Spesialis</option>
+        </select>
+        <button onclick="tambahLangsung()">Kirim Permintaan</button>
+      </div>
+      <div class="row">
+        <label style="font-size:13px"><input type="checkbox" id="sudahApproved"> Pemilik akun sudah approved sebelumnya — langsung gabung, tanpa menunggu persetujuan</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Undangan Pending</h2>
+    <div id="pending"></div>
+  </div>
+
+  <div class="card">
+    <h2>Chat Grup — Simulasi Interaksi Antar Akun</h2>
+    <p class="hint">5–20 akun dalam satu grup bisa saling bicara di sini: tanya, mention @nama, teruskan tugas, koreksi. CEO (Muse) yang menjaga alurnya.</p>
+    <div id="chatFeed" style="margin: 12px 0; max-height: 260px; overflow-y: auto;"></div>
+    <div class="row">
+      <label style="font-size:13px">Kirim sebagai:
+        <select id="chatSebagai"></select>
+      </label>
+      <input type="text" id="chatText" placeholder="Tulis pesan... (@nama untuk mention, 'aman?' untuk cek status)" style="flex:1; min-width:180px">
+      <button onclick="kirimChat()">Kirim</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Riwayat (Audit Log)</h2>
+    <ul class="log" id="log"></ul>
+  </div>
+
+  <p class="hint">Prototipe v3 — data tersimpan lokal di browser (localStorage). Peran baru default = Pengamat. Undangan selalu butuh persetujuan pemilik akun; tidak ada tambah paksa.</p>
+</div>
+
+<script>
+const KEY = "kv3-kelola-grup";
+const COLORS = ["#2563eb", "#0891b2", "#7c3aed", "#db2777", "#059669", "#d97706"];
+const DEFAULT_STATE = {
+  members: [
+    { id: "ceo", nama: "Muse", akun: "akun utama Bos", peran: "CEO", status: "Aktif", warna: "#2563eb" },
+    { id: "a1", nama: "marselazz", akun: "akun 1", peran: "Spesialis", status: "Aktif", warna: "#0891b2" },
+    { id: "a4", nama: "horasazuu", akun: "akun 4", peran: "Spesialis", status: "Siaga", warna: "#7c3aed" },
+    { id: "a5", nama: "desdim", akun: "akun 5", peran: "Spesialis", status: "Siaga", warna: "#db2777" },
+    { id: "a6", nama: "zzeung", akun: "akun 6", peran: "Spesialis", status: "Aktif", warna: "#059669" }
+  ],
+  pending: [],
+  chat: [
+    { dari: "horasazuu", teks: "@marselazz batch 15 sudah jalan, laporannya nanti masuk sini.", waktu: "03:10" },
+    { dari: "marselazz", teks: "Siap, @horasazuu. Nanti aku teruskan ke @desdim buat cek datanya.", waktu: "03:12" },
+    { dari: "Muse", teks: "Noted. Semua jalan dengan tempo aman, laporan per batch masuk grup.", waktu: "03:13" }
+  ],
+  log: ["Grup dibuat. Muse (akun utama Bos) ditetapkan sebagai CEO."]
+};
+let state = load();
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (!s.chat) s.chat = JSON.parse(JSON.stringify(DEFAULT_STATE.chat));
+      if (!s.pending) s.pending = [];
+      if (!s.log) s.log = [];
+      return s;
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function jam() {
+  const d = new Date();
+  return d.toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function acak(n) {
+  const c = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  let s = "";
+  for (let i = 0; i < n; i++) s += c[Math.floor(Math.random() * c.length)];
+  return s;
+}
+function tambahLog(teks) { state.log.unshift(jam() + " — " + teks); save(); render(); }
+function badge(peran) {
+  return peran === "CEO" ? "ceo" : peran === "Spesialis" ? "spesialis" : "pengamat";
+}
+function render() {
+  document.getElementById("statAnggota").textContent = state.members.length + "/20";
+  document.getElementById("statPending").textContent = state.pending.length;
+  const ceo = state.members.find(m => m.peran === "CEO");
+  document.getElementById("statCeo").textContent = ceo ? ceo.nama : "—";
+  const mEl = document.getElementById("members");
+  mEl.innerHTML = "";
+  state.members.forEach(m => {
+    const div = document.createElement("div");
+    div.className = "member";
+    const inisial = m.nama.slice(0, 2).toUpperCase();
+    const dotCls = m.status === "Aktif" ? "on" : "idle";
+    div.innerHTML =
+      '<div class="ava" style="background:' + m.warna + '">' + inisial + '</div>' +
+      '<div class="info"><div class="name">' + m.nama + ' <span class="badge ' + badge(m.peran) + '">' + m.peran + '</span></div>' +
+      '<div class="meta">' + m.akun + ' &middot; <span class="dot ' + dotCls + '"></span>' + m.status + '</div></div>';
+    if (m.peran !== "CEO") {
+      const sel = document.createElement("select");
+      ["Spesialis", "Pengamat", "CEO"].forEach(r => {
+        const o = document.createElement("option");
+        o.value = r; o.textContent = r;
+        if (r === m.peran) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.onchange = () => ubahPeran(m.id, sel.value);
+      div.appendChild(sel);
+      const btn = document.createElement("button");
+      btn.className = "ghost small"; btn.textContent = "Keluarkan";
+      btn.onclick = () => keluarkan(m.id);
+      div.appendChild(btn);
+    } else {
+      const span = document.createElement("span");
+      span.className = "meta"; span.textContent = "CEO aktif";
+      div.appendChild(span);
+    }
+    mEl.appendChild(div);
+  });
+  const pEl = document.getElementById("pending");
+  pEl.innerHTML = "";
+  if (!state.pending.length) {
+    pEl.innerHTML = '<p class="empty">Belum ada undangan pending.</p>';
+  }
+  state.pending.forEach(p => {
+    const div = document.createElement("div");
+    div.className = "pend";
+    div.innerHTML = "<b>" + p.nama + "</b> &middot; " + p.cara + " &middot; peran: <b>" + p.peran + "</b> &middot; " + p.status + " &middot; " + p.waktu;
+    const row = document.createElement("div");
+    row.className = "row";
+    const ok = document.createElement("button");
+    ok.className = "small"; ok.textContent = "Simulasikan diterima";
+    ok.onclick = () => terimaUndangan(p.id);
+    const no = document.createElement("button");
+    no.className = "ghost small"; no.textContent = "Batalkan";
+    no.onclick = () => batalkanUndangan(p.id);
+    row.appendChild(ok); row.appendChild(no);
+    div.appendChild(row);
+    pEl.appendChild(div);
+  });
+  const lEl = document.getElementById("log");
+  lEl.innerHTML = "";
+  state.log.slice(0, 20).forEach(t => {
+    const li = document.createElement("li");
+    li.textContent = t;
+    lEl.appendChild(li);
+  });
+  renderChat();
+}
+function showTab(t) {
+  ["link", "kode", "langsung"].forEach(x => {
+    document.getElementById("pane" + x[0].toUpperCase() + x.slice(1)).style.display = x === t ? "block" : "none";
+    document.getElementById("tab" + x[0].toUpperCase() + x.slice(1)).classList.toggle("active", x === t);
+  });
+}
+function buatLink() {
+  const peran = document.getElementById("roleLink").value;
+  const kode = acak(8);
+  const link = "https://kantor.virtual/grup/undang/" + kode;
+  const out = document.getElementById("outLink");
+  out.style.display = "block";
+  out.innerHTML = "Link undangan (peran: <b>" + peran + "</b>, berlaku 24 jam):<br><b>" + link + "</b><br><br>" +
+    '<button class="small" onclick="salin(\'' + link + '\')">Salin Link</button>';
+  state.pending.unshift({ id: "p" + Date.now(), nama: "(link " + kode + ")", cara: "Link undangan", peran, status: "Menunggu persetujuan", waktu: jam() });
+  tambahLog("CEO membuat link undangan (" + kode + ") untuk peran " + peran + ".");
+}
+function buatKode() {
+  const peran = document.getElementById("roleKode").value;
+  const kode = "KNT-" + Math.floor(1000 + Math.random() * 9000);
+  const out = document.getElementById("outKode");
+  out.style.display = "block";
+  out.innerHTML = "Kode undangan (peran: <b>" + peran + "</b>, berlaku 24 jam):<br><b style='font-size:20px'>" + kode + "</b><br><br>" +
+    '<button class="small" onclick="salin(\'' + kode + '\')">Salin Kode</button>';
+  state.pending.unshift({ id: "p" + Date.now(), nama: "(kode " + kode + ")", cara: "Kode undangan", peran, status: "Menunggu persetujuan", waktu: jam() });
+  tambahLog("CEO membuat kode undangan " + kode + " untuk peran " + peran + ".");
+}
+function tambahLangsung() {
+  const input = document.getElementById("namaLangsung");
+  const nama = input.value.trim();
+  if (!nama) { alert("Isi dulu nama akunnya, Bos."); return; }
+  if (state.members.length >= 20) { alert("Grup sudah penuh (20 akun). Buat grup baru kalau butuh lebih."); return; }
+  const peran = document.getElementById("roleLangsung").value;
+  const pre = document.getElementById("sudahApproved").checked;
+  if (pre) {
+    state.members.push({ id: "m" + Date.now(), nama, akun: "baru bergabung", peran, status: "Aktif", warna: COLORS[state.members.length % COLORS.length] });
+    tambahLog(nama + " bergabung langsung (pemilik sudah approved sebelumnya) sebagai " + peran + ".");
+  } else {
+    state.pending.unshift({ id: "p" + Date.now(), nama, cara: "Tambah langsung", peran, status: "Menunggu persetujuan", waktu: jam() });
+    tambahLog("CEO mengirim permintaan gabung ke " + nama + " (peran " + peran + ").");
+  }
+  input.value = "";
+  document.getElementById("sudahApproved").checked = false;
+}
+function terimaUndangan(id) {
+  const i = state.pending.findIndex(p => p.id === id);
+  if (i < 0) return;
+  const p = state.pending[i];
+  if (state.members.length >= 20) { alert("Grup sudah penuh (20 akun). Keluarkan dulu satu anggota."); return; }
+  let nama = p.nama;
+  if (nama.startsWith("(")) nama = "akun baru " + p.cara.split(" ")[0].toLowerCase();
+  state.pending.splice(i, 1);
+  state.members.push({ id: "m" + Date.now(), nama, akun: "baru bergabung", peran: p.peran, status: "Aktif", warna: COLORS[state.members.length % COLORS.length] });
+  tambahLog(nama + " menyetujui undangan dan bergabung sebagai " + p.peran + ".");
+}
+function batalkanUndangan(id) {
+  const i = state.pending.findIndex(p => p.id === id);
+  if (i < 0) return;
+  const p = state.pending[i];
+  state.pending.splice(i, 1);
+  tambahLog("CEO membatalkan undangan " + p.nama + " (" + p.cara + ").");
+}
+function ubahPeran(id, peranBaru) {
+  const m = state.members.find(x => x.id === id);
+  if (!m) return;
+  if (peranBaru === "CEO") {
+    const lama = state.members.find(x => x.peran === "CEO");
+    if (lama) lama.peran = "Spesialis";
+    m.peran = "CEO";
+    tambahLog(m.nama + " ditetapkan sebagai CEO baru (menggantikan " + (lama ? lama.nama : "-") + ").");
+  } else {
+    m.peran = peranBaru;
+    tambahLog("Peran " + m.nama + " diubah menjadi " + peranBaru + ".");
+  }
+}
+function keluarkan(id) {
+  const i = state.members.findIndex(x => x.id === id);
+  if (i < 0) return;
+  const m = state.members[i];
+  if (!confirm("Keluarkan " + m.nama + " dari grup?")) return;
+  state.members.splice(i, 1);
+  tambahLog(m.nama + " dikeluarkan dari grup oleh CEO.");
+}
+function renderChat() {
+  const feed = document.getElementById("chatFeed");
+  feed.innerHTML = "";
+  state.chat.forEach(m => {
+    const div = document.createElement("div");
+    div.style.cssText = "padding:8px 0; border-bottom:1px solid #1a2236; font-size:13px;";
+    const isCeo = m.dari === "Muse";
+    div.innerHTML = "<b style='color:" + (isCeo ? "#6ea8ff" : "#e8ecf4") + "'>" + m.dari + (isCeo ? " (CEO)" : "") + "</b> <span style='color:#8b93a7; font-size:11px'>" + m.waktu + "</span><br>" + m.teks;
+    feed.appendChild(div);
+  });
+  feed.scrollTop = feed.scrollHeight;
+  const sel = document.getElementById("chatSebagai");
+  const cur = sel.value;
+  sel.innerHTML = "";
+  state.members.forEach(m => {
+    const o = document.createElement("option");
+    o.value = m.nama; o.textContent = m.nama + (m.peran === "CEO" ? " (CEO)" : "");
+    sel.appendChild(o);
+  });
+  if (cur) sel.value = cur;
+}
+function kirimChat() {
+  const input = document.getElementById("chatText");
+  const teks = input.value.trim();
+  if (!teks) return;
+  const sebagai = document.getElementById("chatSebagai").value;
+  state.chat.push({ dari: sebagai, teks, waktu: jam() });
+  input.value = "";
+  save(); renderChat();
+  const t = teks.toLowerCase();
+  if ((t.includes("aman?") || t.includes("@muse")) && sebagai !== "Muse") {
+    setTimeout(() => {
+      state.chat.push({ dari: "Muse", teks: "Aman, Bos. " + state.members.length + " anggota aktif, " + state.pending.length + " undangan pending, batch terakhir jalan normal.", waktu: jam() });
+      save(); renderChat();
+    }, 800);
+  }
+}
+function salin(teks) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(teks).then(() => alert("Disalin, Bos."));
+  } else {
+    prompt("Salin manual:", teks);
+  }
+}
+render();
+</script>
+</body>
+</html>
