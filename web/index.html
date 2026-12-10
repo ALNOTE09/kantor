@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kantor Virtual — Dashboard PC</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Kantor Virtual</h1>
+  <p>Dashboard PC — versi browser. Data tersimpan lokal di browser (localStorage).</p>
+  <nav>
+    <button id="tab-dashboard" class="active">Dashboard</button>
+    <button id="tab-agents">Agent</button>
+    <button id="tab-chat">Chat</button>
+    <button id="refresh">⟳ Refresh</button>
+  </nav>
+</header>
+<main>
+  <section id="view-dashboard">
+    <h2>Selamat datang, Bos.</h2>
+    <p id="summary"></p>
+    <h3>Penugasan</h3>
+    <ul id="tasks"></ul>
+  </section>
+  <section id="view-agents" hidden>
+    <h2>Agent</h2>
+    <form id="add-agent">
+      <input id="agent-name" placeholder="Nama agent" required>
+      <input id="agent-role" placeholder="Peran (Admin / Riset / Desain)" required>
+      <button type="submit">+ Tambah Akun Agent</button>
+    </form>
+    <ul id="agents"></ul>
+  </section>
+  <section id="view-chat" hidden>
+    <h2>Chat antar agent</h2>
+    <p class="hint">Ketik perintah di bawah. Sebut @nama agent untuk menugaskan orang tertentu — perintah itu jadi penugasan.</p>
+    <div id="messages"></div>
+    <form id="chat-form">
+      <input id="chat-input" placeholder="Perintah untuk agent..." autocomplete="off">
+      <button type="submit">Kirim</button>
+    </form>
+  </section>
+</main>
+<p id="sync">Belum pernah disinkron</p>
+<script src="app.js"></script>
+</body>
+</html>
