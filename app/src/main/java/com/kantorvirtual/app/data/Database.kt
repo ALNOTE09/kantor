@@ -11,7 +11,26 @@ import androidx.room.RoomDatabase
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
-/** Satu akun agent di kantor virtual. */
+/** Satu akun agent di kantor virtual.
+ *
+ * v2 — koneksi ke AI eksternal (per agent):
+ * - connectionType: "LOKAL" (simulasi v1), "EMAIL" (penautan akun email),
+ *   atau "API" (pakai API key langsung).
+ * - provider: "GEMINI" (default, gratis), "GROQ" (gratis),
+ *   "OPENROUTER" (gratis, model ":free"), "OPENAI", "CLAUDE",
+ *   atau "CUSTOM" (OpenAI-compatible). Muse tidak punya API publik,
+ *   jadi tidak ada
+ *   provider "MUSE" — agent yang "kayak Muse" memakai salah satu
+ *   provider di atas.
+ * - email: identitas akun email AI-nya (mode EMAIL). Password email
+ *   TIDAK PERNAH diminta atau disimpan.
+ * - apiKey: API key yang dibuat dengan email itu di situs provider
+ *   (mis. Google AI Studio), tersimpan lokal di HP saja.
+ * - model: nama model, kosong = default per provider. Untuk CUSTOM,
+ *   kalau diawali "http" berarti base URL server OpenAI-compatible.
+ * - connectionStatus: "BELUM_DICEK", "TERHUBUNG", atau "GAGAL".
+ * - lastError: pesan error terakhir saat tes koneksi / chat.
+ */
 @Entity(tableName = "agents")
 data class AgentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -19,8 +38,30 @@ data class AgentEntity(
     val role: String,
     /** ONLINE, OFFLINE (keluar), atau BUSY */
     val status: String = "ONLINE",
+    val connectionType: String = "LOKAL",
+    val provider: String = "GEMINI",
+    val email: String = "",
+    val apiKey: String = "",
+    val model: String = "",
+    val connectionStatus: String = "BELUM_DICEK",
+    val lastError: String = "",
     val createdAt: Long = System.currentTimeMillis()
-)
+) {
+    /** Agent ini punya kredensial AI dan siap dipanggil via LlmClient. */
+    fun hasAiConnection(): Boolean =
+        apiKey.isNotBlank() && (connectionType == "API" || connectionType == "EMAIL")
+
+    /** Label satu baris untuk kartu agent, mis. "API • Gemini • TERHUBUNG". */
+    fun connectionLabel(): String {
+        val type = when (connectionType) {
+            "EMAIL" -> "Email"
+            "API" -> "API"
+            else -> "Lokal"
+        }
+        val who = if (connectionType == "EMAIL" && email.isNotBlank()) email else provider
+        return "Koneksi: $type • $who • $connectionStatus"
+    }
+}
 
 /** Satu penugasan yang lahir dari perintah di kolom chat. */
 @Entity(tableName = "tasks")
@@ -94,7 +135,7 @@ interface MessageDao {
 
 @Database(
     entities = [AgentEntity::class, TaskEntity::class, MessageEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
