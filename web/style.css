@@ -1,0 +1,15 @@
+body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; color: #1a1a1a; }
+header h1 { margin-bottom: 0; }
+nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+button { padding: 8px 14px; border: 1px solid #888; background: #fff; border-radius: 8px; cursor: pointer; }
+button.active { background: #1a1a1a; color: #fff; }
+input { padding: 8px; border: 1px solid #aaa; border-radius: 8px; }
+ul { list-style: none; padding: 0; }
+li { border: 1px solid #ddd; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+#messages { border: 1px solid #ddd; border-radius: 8px; padding: 10px; min-height: 220px; margin-bottom: 10px; }
+#messages div { margin-bottom: 8px; }
+#messages .boss { background: #e3ecff; padding: 8px; border-radius: 8px; }
+.hint, #sync { color: #666; font-size: 0.9em; }
+#chat-form { display: flex; gap: 8px; }
+#chat-form input { flex: 1; }
+.done { text-decoration: line-through; color: #666; }
