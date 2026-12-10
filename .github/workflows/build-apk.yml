@@ -19,9 +19,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # Runner ubuntu-latest sudah punya Android SDK (platform 34) terpasang,
+      # jadi jangan pakai android-actions/setup-android@v3 lagi — action itu
+      # gagal di sdkmanager dengan "Failed to find package 'tools'".
       - name: Download Gradle 8.7
         run: |
           curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
