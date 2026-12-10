@@ -4,9 +4,9 @@
 const KEY = "kantor-virtual-v1";
 let state = JSON.parse(localStorage.getItem(KEY) || "null") || {
   agents: [
-    { id: 1, name: "Rani", role: "Admin", status: "ONLINE" },
-    { id: 2, name: "Budi", role: "Riset", status: "ONLINE" },
-    { id: 3, name: "Sinta", role: "Desain", status: "ONLINE" },
+    { id: 1, name: "Rani", role: "Admin", status: "ONLINE", connectionType: "LOKAL", provider: "GEMINI", email: "" },
+    { id: 2, name: "Budi", role: "Riset", status: "ONLINE", connectionType: "LOKAL", provider: "GEMINI", email: "" },
+    { id: 3, name: "Sinta", role: "Desain", status: "ONLINE", connectionType: "LOKAL", provider: "GEMINI", email: "" },
   ],
   tasks: [],
   messages: [{ sender: "Sistem", text: "Selamat datang di Kantor Virtual, Bos. Ketik perintah di bawah, sebut @nama agent kalau mau menugaskan orang tertentu." }],
@@ -46,6 +46,7 @@ function render() {
     }));
   $("agents").innerHTML = state.agents.map((a) => `<li>
     <strong>${a.name}</strong> — ${a.role} • ${a.status}<br>
+    <small>Koneksi: ${a.connectionType || "LOKAL"} • ${a.connectionType === "EMAIL" && a.email ? a.email : (a.provider || "GEMINI")} • ${a.connectionStatus || "BELUM_DICEK"}</small><br>
     <button data-open="${a.id}">Buka</button>
     <button data-edit="${a.id}">Edit</button>
     <button data-del="${a.id}">Hapus</button>
@@ -58,6 +59,10 @@ function render() {
       const a = state.agents.find((x) => x.id === +b.dataset.edit);
       const name = prompt("Nama agent:", a.name); if (name === null) return;
       const role = prompt("Peran agent:", a.role); if (role === null) return;
+      const conn = prompt("Cara koneksi ke AI (LOKAL / EMAIL / API):", a.connectionType || "LOKAL");
+      if (conn !== null && ["LOKAL", "EMAIL", "API"].includes(conn.trim().toUpperCase())) a.connectionType = conn.trim().toUpperCase();
+      const email = prompt("Email akun AI (khusus mode Email):", a.email || "");
+      if (email !== null) a.email = email.trim();
       a.name = name.trim() || a.name; a.role = role.trim() || a.role;
       save(); render();
     }));
@@ -81,8 +86,12 @@ function render() {
 
 $("add-agent").addEventListener("submit", (e) => {
   e.preventDefault();
-  state.agents.push({ id: state.nextId++, name: $("agent-name").value.trim(), role: $("agent-role").value.trim(), status: "ONLINE" });
-  $("agent-name").value = ""; $("agent-role").value = "";
+  state.agents.push({
+    id: state.nextId++, name: $("agent-name").value.trim(), role: $("agent-role").value.trim(),
+    status: "ONLINE", connectionType: $("agent-conn").value, provider: $("agent-provider").value,
+    email: $("agent-email").value.trim(), connectionStatus: "BELUM_DICEK",
+  });
+  $("agent-name").value = ""; $("agent-role").value = ""; $("agent-email").value = "";
   save(); render();
 });
 
