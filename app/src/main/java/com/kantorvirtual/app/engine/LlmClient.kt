@@ -20,7 +20,7 @@ import java.net.URLEncoder
  *
  * Provider yang didukung (pilih per agent di Edit Agent).
  * Gratis, tanpa kartu (default agent baru = GEMINI):
- * - GEMINI: Google AI Studio, model default gemini-2.0-flash.
+ * - GEMINI: Google AI Studio, model default gemini-3.8-flash.
  * - GROQ: OpenAI-compatible, base URL https://api.groq.com/openai/v1,
  *   model default openai/gpt-oss-120b (limit kasar: ~30 req/menit,
  *   1.000 req/hari — bisa berubah, cek halaman Groq).
@@ -62,7 +62,7 @@ object LlmClient {
         "OPENAI" -> "gpt-4o-mini"
         "CLAUDE" -> "claude-3-5-sonnet-20241022"
         "CUSTOM" -> "gpt-4o-mini"
-        else -> "gemini-2.0-flash"
+        else -> "gemini-3.8-flash"
     }
 
     private fun modelOrDefault(agent: AgentEntity): String =
