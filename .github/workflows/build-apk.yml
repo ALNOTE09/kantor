@@ -1,10 +1,21 @@
 name: Build APK
 
 # Build di GitHub — tidak perlu Android Studio / JDK di laptop Bos.
-# Setiap push ke main: APK debug dibuat otomatis, bisa diunduh di tab Actions.
+#
+# PERUBAHAN vs versi di repo (2026-12-11): trigger push dikasih paths-ignore.
+# Alasan: 4 push file web/docs kemarin (commit 1babef0, e9d33ad, 79349e4,
+# 3cf4687) ikut nge-trigger build APK, padahal kode aplikasinya tidak berubah.
+# Run #19 malah gagal (exit code 1, 43 detik) padahal cuma nambah file HTML.
+# Dengan paths-ignore, push yang cuma ubah docs/web/template Issue tidak
+# nge-build lagi. Push yang menyentuh kode Kotlin/Gradle tetap nge-build
+# seperti biasa. workflow_dispatch tetap bisa dipakai buat build manual.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '**/*.md'
   workflow_dispatch:
 
 jobs:
