@@ -30,6 +30,17 @@ import kotlinx.coroutines.flow.Flow
  *   kalau diawali "http" berarti base URL server OpenAI-compatible.
  * - connectionStatus: "BELUM_DICEK", "TERHUBUNG", atau "GAGAL".
  * - lastError: pesan error terakhir saat tes koneksi / chat.
+ *
+ * v3 — gateway MusangAPI/GemuseAPI (per agent):
+ * - connectionType "MUSANG": agent memanggil akun Muse lewat gateway
+ *   MusangAPI (pool akun, login satu per satu, rotasi + failover di
+ *   gateway). Provider ikut "MUSANG".
+ * - gatewayUrl: base URL gateway, kosong = default
+ *   http://127.0.0.1:18610 (gateway jalan di HP/server sendiri).
+ * - apiKey untuk MUSANG = API key gateway (awalan "m2a_"), dibuat di
+ *   gateway sendiri — BUKAN password akun Muse, dan TIDAK PERNAH
+ *   diminta password Muse. Login akun Muse dilakukan pemiliknya di
+ *   muse.ai, lalu sesinya diimpor ke gateway (lihat README v3).
  */
 @Entity(tableName = "agents")
 data class AgentEntity(
@@ -45,20 +56,28 @@ data class AgentEntity(
     val model: String = "",
     val connectionStatus: String = "BELUM_DICEK",
     val lastError: String = "",
+    /** v3: base URL gateway MusangAPI (tipe MUSANG). Kosong = default. */
+    val gatewayUrl: String = "",
     val createdAt: Long = System.currentTimeMillis()
 ) {
     /** Agent ini punya kredensial AI dan siap dipanggil via LlmClient. */
     fun hasAiConnection(): Boolean =
-        apiKey.isNotBlank() && (connectionType == "API" || connectionType == "EMAIL")
+        apiKey.isNotBlank() &&
+            (connectionType == "API" || connectionType == "EMAIL" || connectionType == "MUSANG")
 
     /** Label satu baris untuk kartu agent, mis. "API • Gemini • TERHUBUNG". */
     fun connectionLabel(): String {
         val type = when (connectionType) {
             "EMAIL" -> "Email"
             "API" -> "API"
+            "MUSANG" -> "MusangAPI"
             else -> "Lokal"
         }
-        val who = if (connectionType == "EMAIL" && email.isNotBlank()) email else provider
+        val who = when {
+            connectionType == "EMAIL" && email.isNotBlank() -> email
+            connectionType == "MUSANG" -> gatewayUrl.ifBlank { "http://127.0.0.1:18610" }
+            else -> provider
+        }
         return "Koneksi: $type • $who • $connectionStatus"
     }
 }
@@ -135,7 +154,7 @@ interface MessageDao {
 
 @Database(
     entities = [AgentEntity::class, TaskEntity::class, MessageEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
