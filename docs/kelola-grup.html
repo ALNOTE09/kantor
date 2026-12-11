@@ -74,55 +74,20 @@
   </div>
 
   <div class="card">
-    <h2>Tambah Akun</h2>
-    <div class="tabs">
-      <button id="tabLink" class="active" onclick="showTab('link')">Link Undangan</button>
-      <button id="tabKode" onclick="showTab('kode')">Kode Undangan</button>
-      <button id="tabLangsung" onclick="showTab('langsung')">Tambah Langsung</button>
+    <h2>Tambah Akun Muse</h2>
+    <p class="hint">Tanpa API, tanpa invite. Pemilik akun login langsung di aplikasi lewat muse.ai resmi — login itu sendiri adalah persetujuannya. (Di prototipe ini, tombol di bawah mensimulasikan login berhasil di muse.ai.)</p>
+    <div class="row">
+      <input type="text" id="namaAkun" placeholder="Nama akun, misal akun 7 rahmaa" style="flex:1; min-width:180px">
+      <select id="roleAkun">
+        <option selected>Pengamat</option>
+        <option>Spesialis</option>
+      </select>
+      <button onclick="tambahAkunLogin()">Login di muse.ai &amp; Tambah Akun</button>
     </div>
-
-    <div id="paneLink">
-      <p class="hint">Buat link unik. Kirim link ini ke pemilik akun. Dia buka link, lihat nama grup &amp; peran, lalu ketuk "Gabung". Berlaku 24 jam, sekali pakai.</p>
-      <div class="row">
-        <label>Peran:
-          <select id="roleLink">
-            <option>Pengamat</option>
-            <option>Spesialis</option>
-          </select>
-        </label>
-        <button onclick="buatLink()">Buat Link Undangan</button>
-      </div>
-      <div class="out" id="outLink"></div>
+    <div class="row">
+      <button class="ghost" onclick="daftarkanDulu()">Daftarkan Dulu (pemilik login nanti)</button>
     </div>
-
-    <div id="paneKode" style="display:none">
-      <p class="hint">Buat kode 6 karakter. Pemilik akun masukkan kode ini di aplikasi/website, lalu konfirmasi. Berlaku 24 jam, sekali pakai.</p>
-      <div class="row">
-        <label>Peran:
-          <select id="roleKode">
-            <option>Pengamat</option>
-            <option>Spesialis</option>
-          </select>
-        </label>
-        <button onclick="buatKode()">Buat Kode Undangan</button>
-      </div>
-      <div class="out" id="outKode"></div>
-    </div>
-
-    <div id="paneLangsung" style="display:none">
-      <p class="hint">Ketik nama akun / ID, pilih peran, kirim permintaan. Pemilik akun terima permintaan di Muse-nya lalu Setuju / Tolak.</p>
-      <div class="row">
-        <input type="text" id="namaLangsung" placeholder="Nama akun, misal akun 7 rahmaa" style="flex:1; min-width:180px">
-        <select id="roleLangsung">
-          <option>Pengamat</option>
-          <option selected>Spesialis</option>
-        </select>
-        <button onclick="tambahLangsung()">Kirim Permintaan</button>
-      </div>
-      <div class="row">
-        <label style="font-size:13px"><input type="checkbox" id="sudahApproved"> Pemilik akun sudah approved sebelumnya — langsung gabung, tanpa menunggu persetujuan</label>
-      </div>
-    </div>
+    <p class="hint">Daftarkan dulu = nama tercatat sebagai "Menunggu login" sampai pemiliknya pegang perangkat dan login langsung di aplikasi.</p>
   </div>
 
   <div class="card">
@@ -148,7 +113,7 @@
     <ul class="log" id="log"></ul>
   </div>
 
-  <p class="hint">Prototipe v3 — data tersimpan lokal di browser (localStorage). Peran baru default = Pengamat. Undangan selalu butuh persetujuan pemilik akun; tidak ada tambah paksa.</p>
+  <p class="hint">Prototipe v3 — data tersimpan lokal di browser (localStorage). Peran baru default = Pengamat. Tanpa API, tanpa invite — pemilik akun login langsung lewat muse.ai resmi.</p>
 </div>
 
 <script>
@@ -225,6 +190,10 @@ function render() {
       });
       sel.onchange = () => ubahPeran(m.id, sel.value);
       div.appendChild(sel);
+      const rst = document.createElement("button");
+      rst.className = "ghost small"; rst.textContent = "Reset";
+      rst.onclick = () => resetSlot(m.id);
+      div.appendChild(rst);
       const btn = document.createElement("button");
       btn.className = "ghost small"; btn.textContent = "Keluarkan";
       btn.onclick = () => keluarkan(m.id);
@@ -248,7 +217,7 @@ function render() {
     const row = document.createElement("div");
     row.className = "row";
     const ok = document.createElement("button");
-    ok.className = "small"; ok.textContent = "Simulasikan diterima";
+    ok.className = "small"; ok.textContent = "Simulasikan login di muse.ai";
     ok.onclick = () => terimaUndangan(p.id);
     const no = document.createElement("button");
     no.className = "ghost small"; no.textContent = "Batalkan";
@@ -266,49 +235,24 @@ function render() {
   });
   renderChat();
 }
-function showTab(t) {
-  ["link", "kode", "langsung"].forEach(x => {
-    document.getElementById("pane" + x[0].toUpperCase() + x.slice(1)).style.display = x === t ? "block" : "none";
-    document.getElementById("tab" + x[0].toUpperCase() + x.slice(1)).classList.toggle("active", x === t);
-  });
-}
-function buatLink() {
-  const peran = document.getElementById("roleLink").value;
-  const kode = acak(8);
-  const link = "https://kantor.virtual/grup/undang/" + kode;
-  const out = document.getElementById("outLink");
-  out.style.display = "block";
-  out.innerHTML = "Link undangan (peran: <b>" + peran + "</b>, berlaku 24 jam):<br><b>" + link + "</b><br><br>" +
-    '<button class="small" onclick="salin(\'' + link + '\')">Salin Link</button>';
-  state.pending.unshift({ id: "p" + Date.now(), nama: "(link " + kode + ")", cara: "Link undangan", peran, status: "Menunggu persetujuan", waktu: jam() });
-  tambahLog("CEO membuat link undangan (" + kode + ") untuk peran " + peran + ".");
-}
-function buatKode() {
-  const peran = document.getElementById("roleKode").value;
-  const kode = "KNT-" + Math.floor(1000 + Math.random() * 9000);
-  const out = document.getElementById("outKode");
-  out.style.display = "block";
-  out.innerHTML = "Kode undangan (peran: <b>" + peran + "</b>, berlaku 24 jam):<br><b style='font-size:20px'>" + kode + "</b><br><br>" +
-    '<button class="small" onclick="salin(\'' + kode + '\')">Salin Kode</button>';
-  state.pending.unshift({ id: "p" + Date.now(), nama: "(kode " + kode + ")", cara: "Kode undangan", peran, status: "Menunggu persetujuan", waktu: jam() });
-  tambahLog("CEO membuat kode undangan " + kode + " untuk peran " + peran + ".");
-}
-function tambahLangsung() {
-  const input = document.getElementById("namaLangsung");
+function tambahAkunLogin() {
+  const input = document.getElementById("namaAkun");
   const nama = input.value.trim();
   if (!nama) { alert("Isi dulu nama akunnya, Bos."); return; }
   if (state.members.length >= 20) { alert("Grup sudah penuh (20 akun). Buat grup baru kalau butuh lebih."); return; }
-  const peran = document.getElementById("roleLangsung").value;
-  const pre = document.getElementById("sudahApproved").checked;
-  if (pre) {
-    state.members.push({ id: "m" + Date.now(), nama, akun: "baru bergabung", peran, status: "Aktif", warna: COLORS[state.members.length % COLORS.length] });
-    tambahLog(nama + " bergabung langsung (pemilik sudah approved sebelumnya) sebagai " + peran + ".");
-  } else {
-    state.pending.unshift({ id: "p" + Date.now(), nama, cara: "Tambah langsung", peran, status: "Menunggu persetujuan", waktu: jam() });
-    tambahLog("CEO mengirim permintaan gabung ke " + nama + " (peran " + peran + ").");
-  }
+  const peran = document.getElementById("roleAkun").value;
+  state.members.push({ id: "m" + Date.now(), nama, akun: "login via muse.ai", peran, status: "Aktif", warna: COLORS[state.members.length % COLORS.length] });
+  tambahLog(nama + " login lewat muse.ai resmi dan bergabung sebagai " + peran + " (tanpa API, tanpa invite).");
   input.value = "";
-  document.getElementById("sudahApproved").checked = false;
+}
+function daftarkanDulu() {
+  const input = document.getElementById("namaAkun");
+  const nama = input.value.trim();
+  if (!nama) { alert("Isi dulu nama akunnya, Bos."); return; }
+  const peran = document.getElementById("roleAkun").value;
+  state.pending.unshift({ id: "p" + Date.now(), nama, cara: "Daftar dulu", peran, status: "Menunggu login", waktu: jam() });
+  tambahLog(nama + " didaftarkan dulu (peran " + peran + ") — menunggu pemilik login di aplikasi.");
+  input.value = "";
 }
 function terimaUndangan(id) {
   const i = state.pending.findIndex(p => p.id === id);
@@ -319,7 +263,7 @@ function terimaUndangan(id) {
   if (nama.startsWith("(")) nama = "akun baru " + p.cara.split(" ")[0].toLowerCase();
   state.pending.splice(i, 1);
   state.members.push({ id: "m" + Date.now(), nama, akun: "baru bergabung", peran: p.peran, status: "Aktif", warna: COLORS[state.members.length % COLORS.length] });
-  tambahLog(nama + " menyetujui undangan dan bergabung sebagai " + p.peran + ".");
+  tambahLog(nama + " login lewat muse.ai resmi dan bergabung sebagai " + p.peran + ".");
 }
 function batalkanUndangan(id) {
   const i = state.pending.findIndex(p => p.id === id);
@@ -348,6 +292,13 @@ function keluarkan(id) {
   if (!confirm("Keluarkan " + m.nama + " dari grup?")) return;
   state.members.splice(i, 1);
   tambahLog(m.nama + " dikeluarkan dari grup oleh CEO.");
+}
+function resetSlot(id) {
+  const m = state.members.find(x => x.id === id);
+  if (!m) return;
+  if (!confirm("Reset sesi " + m.nama + "? Slot akan logout dan perlu login ulang di muse.ai.")) return;
+  m.status = "Menunggu login";
+  tambahLog("Sesi " + m.nama + " di-reset (logout dari slot, perlu login ulang di muse.ai).");
 }
 function renderChat() {
   const feed = document.getElementById("chatFeed");
