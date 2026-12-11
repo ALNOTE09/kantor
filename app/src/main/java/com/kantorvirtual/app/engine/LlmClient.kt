@@ -35,10 +35,23 @@ import java.net.URLEncoder
  * - CUSTOM: server OpenAI-compatible. Kalau field model agent diawali
  *   "http", itu dipakai sebagai base URL + "/chat/completions";
  *   kalau tidak, endpoint OpenAI yang dipakai.
+ * - MUSANG (v3): gateway MusangAPI/GemuseAPI — pool akun Muse yang
+ *   dipanggil lewat API OpenAI-compatible di gateway sendiri
+ *   (default http://127.0.0.1:18610, bisa diubah per agent di kolom
+ *   URL gateway). Model yang dipakai "muse-spark". API key di sini
+ *   adalah key gateway (awalan "m2a_"), BUKAN password akun Muse.
+ *   Login akun Muse dilakukan pemiliknya di muse.ai, sesinya diimpor
+ *   ke gateway satu per satu (cookie import / `gemuse login <nama>`),
+ *   lalu dicek lewat tombol Tes di /admin gateway. Rotasi pool dan
+ *   failover (akun "Jatah Habis"/ditolak → pindah ke akun lain)
+ *   diurus gateway; aplikasi hanya memanggil endpoint gateway dan
+ *   menampilkan error gateway apa adanya (mis. HTTP 402 = jatah
+ *   habis, bukan pura-pura berhasil).
  *
  * Catatan jujur:
  * - Muse tidak punya API publik, jadi tidak ada provider "MUSE".
- *   Agent yang "kayak Muse" memakai salah satu provider di atas.
+ *   Agent yang "kayak Muse" memakai salah satu provider di atas,
+ *   atau MUSANG (gateway tidak resmi — lihat README v3).
  * - Mode EMAIL di aplikasi ini adalah penautan akun: email disimpan
  *   sebagai identitas akun, lalu API key dibuat dengan email itu di
  *   situs provider (mis. Google AI Studio), dan key itulah yang
@@ -52,6 +65,13 @@ object LlmClient {
 
     private const val TIMEOUT_MS = 60_000
 
+    /** Base URL default gateway MusangAPI (jalan di HP/server sendiri). */
+    const val DEFAULT_GATEWAY_URL = "http://127.0.0.1:18610"
+
+    /** Base URL gateway agent ini (kolom URL gateway, kosong = default). */
+    fun gatewayBaseUrl(agent: AgentEntity): String =
+        agent.gatewayUrl.trim().ifBlank { DEFAULT_GATEWAY_URL }.trimEnd('/')
+
     fun systemPrompt(agent: AgentEntity): String =
         "Kamu adalah ${agent.name}, ${agent.role} di Kantor Virtual. " +
             "Jawab singkat, bahasa Indonesia santai, panggil user 'Bos'."
@@ -62,6 +82,7 @@ object LlmClient {
         "OPENAI" -> "gpt-4o-mini"
         "CLAUDE" -> "claude-3-5-sonnet-20241022"
         "CUSTOM" -> "gpt-4o-mini"
+        "MUSANG" -> "muse-spark"
         else -> "gemini-3.8-flash"
     }
 
@@ -98,6 +119,13 @@ object LlmClient {
                     agent.apiKey, modelOrDefault(agent), system, userPrompt
                 )
                 "CLAUDE" -> chatClaude(agent, system, userPrompt)
+                // MUSANG (v3): gateway MusangAPI/GemuseAPI, endpoint
+                // OpenAI-compatible. Model muse-spark; apiKey = key
+                // gateway (m2a_...). Pool/failover diurus gateway.
+                "MUSANG" -> chatOpenAiCompatible(
+                    gatewayBaseUrl(agent) + "/v1/chat/completions",
+                    agent.apiKey, "muse-spark", system, userPrompt
+                )
                 "CUSTOM" -> {
                     val modelField = agent.model.trim()
                     if (modelField.startsWith("http")) {
