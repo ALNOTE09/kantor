@@ -18,6 +18,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Satu hal yang menunggu keputusan Bos (Antrean Keputusan, Majelis).
+ * status: "MENUNGGU", "DISETUJUI", atau "DITOLAK". Disimpan di memori
+ * selama aplikasi jalan; keputusan yang sudah diputuskan tercatat juga
+ * sebagai pesan Sistem di chat (tersimpan di Room). */
+data class DecisionItem(val id: Long, val title: String, val status: String)
+
+/** Satu putaran kerja (batch). status: "JALAN" atau "SELESAI".
+ * Laporan batch yang selesai juga masuk ke chat sebagai pesan. */
+data class BatchInfo(val number: Int, val title: String, val status: String, val report: String)
+
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = Room.databaseBuilder(
@@ -42,6 +52,61 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    // v3 — Grup Chat Paralel: mode kerja grup.
+    private val _workMode = MutableStateFlow("Paralel")
+    val workMode: StateFlow<String> = _workMode.asStateFlow()
+
+    fun setWorkMode(mode: String) {
+        if (mode in listOf("Paralel", "Tinjauan", "Estafet A2A")) _workMode.value = mode
+    }
+
+    // v3 — Dashboard Majelis: mode Malam (tema gelap).
+    private val _nightMode = MutableStateFlow(false)
+    val nightMode: StateFlow<Boolean> = _nightMode.asStateFlow()
+
+    fun toggleNightMode() {
+        _nightMode.value = !_nightMode.value
+    }
+
+    // v3 — Majelis: antrean keputusan yang menunggu Bos.
+    private val _decisions = MutableStateFlow<List<DecisionItem>>(emptyList())
+    val decisions: StateFlow<List<DecisionItem>> = _decisions.asStateFlow()
+
+    fun addDecision(title: String) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        _decisions.value = _decisions.value +
+            DecisionItem(System.currentTimeMillis(), clean, "MENUNGGU")
+        viewModelScope.launch {
+            db.messageDao().insert(
+                MessageEntity(
+                    agentId = null, senderName = "Sistem",
+                    text = "Menunggu keputusan Bos: \"$clean\"."
+                )
+            )
+        }
+    }
+
+    fun resolveDecision(id: Long, approved: Boolean) {
+        val item = _decisions.value.firstOrNull { it.id == id } ?: return
+        val status = if (approved) "DISETUJUI" else "DITOLAK"
+        _decisions.value = _decisions.value.map {
+            if (it.id == id) it.copy(status = status) else it
+        }
+        viewModelScope.launch {
+            db.messageDao().insert(
+                MessageEntity(
+                    agentId = null, senderName = "Sistem",
+                    text = "Keputusan Bos: \"${item.title}\" — $status."
+                )
+            )
+        }
+    }
+
+    // v3 — Grup Chat Paralel: daftar batch (maks 3 agent per batch).
+    private val _batches = MutableStateFlow<List<BatchInfo>>(emptyList())
+    val batches: StateFlow<List<BatchInfo>> = _batches.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -78,7 +143,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Tambah akun agent baru, lengkap dengan cara koneksi AI-nya (v2). */
+    /** Tambah akun agent baru, lengkap dengan cara koneksi AI-nya (v2/v3).
+     * v3: gatewayUrl = base URL gateway MusangAPI (tipe MUSANG),
+     * kosong = default http://127.0.0.1:18610. */
     fun addAgent(
         name: String,
         role: String,
@@ -86,20 +153,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         provider: String = "GEMINI",
         email: String = "",
         apiKey: String = "",
-        model: String = ""
+        model: String = "",
+        gatewayUrl: String = ""
     ) {
         viewModelScope.launch {
             db.agentDao().insert(
                 AgentEntity(
                     name = name.trim(), role = role.trim(),
                     connectionType = connectionType, provider = provider,
-                    email = email.trim(), apiKey = apiKey.trim(), model = model.trim()
+                    email = email.trim(), apiKey = apiKey.trim(), model = model.trim(),
+                    gatewayUrl = gatewayUrl.trim()
                 )
             )
         }
     }
 
-    /** Edit agent, termasuk cara koneksi AI-nya (v2). */
+    /** Edit agent, termasuk cara koneksi AI-nya (v2/v3). */
     fun editAgent(
         agent: AgentEntity,
         name: String,
@@ -108,7 +177,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         provider: String = agent.provider,
         email: String = agent.email,
         apiKey: String = agent.apiKey,
-        model: String = agent.model
+        model: String = agent.model,
+        gatewayUrl: String = agent.gatewayUrl
     ) {
         viewModelScope.launch {
             // Ganti cara koneksi = status lama tidak berlaku lagi.
@@ -117,6 +187,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     name = name.trim(), role = role.trim(),
                     connectionType = connectionType, provider = provider,
                     email = email.trim(), apiKey = apiKey.trim(), model = model.trim(),
+                    gatewayUrl = gatewayUrl.trim(),
                     connectionStatus = "BELUM_DICEK", lastError = ""
                 )
             )
@@ -211,7 +282,40 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Perintah Bos di kolom chat: simpan, jadikan penugasan, lalu agent membalas. */
+    /** CEO grup: agent bernama "Muse" kalau ada dan online, kalau tidak
+     * agent online pertama. Dipakai untuk menjawab "aman?" dan laporan batch. */
+    private fun ceoAgent(): AgentEntity? =
+        agents.value.firstOrNull { it.name.equals("Muse", ignoreCase = true) && it.status == "ONLINE" }
+            ?: agents.value.firstOrNull { it.status == "ONLINE" }
+
+    /** Ringkasan status dari DATA terakhir (ledger): agent online, tugas,
+     * batch terakhir, dan agent yang koneksinya GAGAL. Kalau tidak ada
+     * data, bilang begitu — jangan dikarang (prinsip section 11 konsep). */
+    private fun amanSummary(): String {
+        val online = agents.value.filter { it.status == "ONLINE" }
+        val todo = tasks.value.count { it.status == "TODO" }
+        val done = tasks.value.count { it.status == "DONE" }
+        val gagal = online.filter { it.connectionStatus == "GAGAL" }
+        val lastBatch = batches.value.lastOrNull()
+        val sb = StringBuilder()
+        sb.append("Aman, Bos. ${online.size} dari ${agents.value.size} agent online, ")
+        sb.append("$todo tugas menunggu, $done tugas selesai.")
+        if (lastBatch != null) {
+            sb.append(" ${lastBatch.report}")
+        } else {
+            sb.append(" Belum ada batch yang jalan.")
+        }
+        if (gagal.isNotEmpty()) {
+            sb.append(" Perhatian: ${gagal.joinToString(", ") { it.name }} koneksinya GAGAL")
+            gagal.firstOrNull()?.lastError?.takeIf { it.isNotBlank() }?.let { sb.append(" ($it)") }
+            sb.append(".")
+        }
+        return sb.toString()
+    }
+
+    /** Perintah Bos di kolom chat: simpan, jadikan penugasan, lalu agent membalas.
+     * v3: "aman?" dijawab CEO dari data terakhir; perintah biasa memakai
+     * mode kerja grup yang sedang aktif (Paralel/Tinjauan/Estafet A2A). */
     fun sendCommand(text: String) {
         val command = text.trim()
         if (command.isEmpty()) return
@@ -219,9 +323,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             db.messageDao().insert(
                 MessageEntity(agentId = null, senderName = "Bos", text = command)
             )
+            if (command.lowercase().startsWith("aman?")) {
+                val ceo = ceoAgent()
+                db.messageDao().insert(
+                    MessageEntity(
+                        agentId = ceo?.id,
+                        senderName = ceo?.name ?: "Sistem",
+                        text = amanSummary()
+                    )
+                )
+                return@launch
+            }
             // v2: balasan penugasan lewat AI kalau agent itu sudah terhubung,
             // kalau belum, tetap simulasi lokal seperti v1.
-            val replies = AgentEngine.respondToAsync(command, agents.value)
+            // v3: balasan mengikuti mode kerja grup.
+            val replies = AgentEngine.respondToAsync(command, agents.value, workMode.value)
             replies.forEach { reply ->
                 reply.taskTitle?.let { title ->
                     db.taskDao().insert(TaskEntity(agentId = reply.agent.id, title = title))
@@ -235,6 +351,60 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
+        }
+    }
+
+    /** Mulai satu batch: max 3 agent online bekerja paralel (sama seperti
+     * batch template MusangAPI), lalu laporannya masuk ke chat. */
+    fun startBatch(title: String) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            val online = agents.value.filter { it.status == "ONLINE" }.take(3)
+            val number = (batches.value.maxOfOrNull { it.number } ?: 0) + 1
+            if (online.isEmpty()) {
+                db.messageDao().insert(
+                    MessageEntity(
+                        agentId = null, senderName = "Sistem",
+                        text = "Batch $number \"$clean\" tidak bisa jalan: tidak ada agent online, Bos."
+                    )
+                )
+                return@launch
+            }
+            _batches.value = _batches.value + BatchInfo(number, clean, "JALAN", "")
+            db.messageDao().insert(
+                MessageEntity(
+                    agentId = null, senderName = "Bos",
+                    text = "Batch $number \"$clean\" mulai jalan (${online.size} agent: ${online.joinToString(", ") { it.name }})."
+                )
+            )
+            val replies = AgentEngine.respondToAsync(clean, online, workMode.value)
+            replies.forEach { reply ->
+                reply.taskTitle?.let { t ->
+                    db.taskDao().insert(TaskEntity(agentId = reply.agent.id, title = t))
+                }
+                delay(500)
+                db.messageDao().insert(
+                    MessageEntity(
+                        agentId = reply.agent.id,
+                        senderName = reply.agent.name,
+                        text = reply.text
+                    )
+                )
+            }
+            val report = "Laporan Batch $number — \"$clean\": ${replies.size} balasan dari " +
+                "${online.joinToString(", ") { it.name }}."
+            _batches.value = _batches.value.map {
+                if (it.number == number) it.copy(status = "SELESAI", report = report) else it
+            }
+            val ceo = ceoAgent()
+            db.messageDao().insert(
+                MessageEntity(
+                    agentId = ceo?.id,
+                    senderName = ceo?.name ?: "Sistem",
+                    text = report
+                )
+            )
         }
     }
 }
