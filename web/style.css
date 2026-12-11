@@ -13,3 +13,46 @@ li { border: 1px solid #ddd; border-radius: 8px; padding: 10px; margin-bottom: 8
 #chat-form { display: flex; gap: 8px; }
 #chat-form input { flex: 1; }
 .done { text-decoration: line-through; color: #666; }
+
+/* --- v3: Grup Chat --- */
+.mode-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.mode-chip.active { background: #1a1a1a; color: #fff; }
+#group-messages { border: 1px solid #ddd; border-radius: 8px; padding: 10px; min-height: 220px; margin-bottom: 10px; }
+#group-messages div { margin-bottom: 8px; }
+#group-messages .boss { background: #e3ecff; padding: 8px; border-radius: 8px; }
+#group-form, #batch-form, #decision-form { display: flex; gap: 8px; margin-bottom: 10px; }
+#group-form input, #batch-form input, #decision-form input { flex: 1; }
+
+/* --- v3: Majelis --- */
+.owner-bar { border: 1px solid #ddd; border-radius: 8px; padding: 10px; margin-bottom: 10px; background: #f6f6f6; }
+.owner-bar .waiting { color: #b3261e; font-weight: bold; }
+.ceo-card { border: 2px solid #1a1a1a; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #fff8e1; }
+
+/* --- v3: Ruangan 2.5D --- */
+.room { position: relative; border: 1px solid #888; border-radius: 12px; height: 420px; background: #eef3ee; overflow: hidden; margin-bottom: 10px; }
+.zone { position: absolute; border: 1px dashed #999; border-radius: 8px; padding: 6px; font-size: 0.85em; color: #555; background: rgba(255,255,255,0.6); }
+.avatar { position: absolute; width: 52px; height: 52px; border-radius: 50%; border: 2px solid #1a1a1a; background: #ffd54f; font-weight: bold; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; }
+.avatar.pov { border-color: #b3261e; box-shadow: 0 0 0 3px #f8bbd0; }
+.avatar-name { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); font-size: 0.75em; font-weight: normal; white-space: nowrap; background: rgba(255,255,255,0.9); border-radius: 4px; padding: 1px 4px; }
+.bubble { position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%); background: #fff; border: 1px solid #888; border-radius: 8px; padding: 4px 8px; font-size: 0.75em; font-weight: normal; white-space: nowrap; z-index: 2; }
+.pov-banner { background: #fce4ec; border: 1px solid #b3261e; border-radius: 8px; padding: 10px; font-weight: bold; }
+.profile { border: 1px solid #888; border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #fff; }
+
+/* --- v3: Mode Malam --- */
+body.night { background: #121212; color: #e8e8e8; }
+body.night button { background: #2a2a2a; color: #e8e8e8; border-color: #555; }
+body.night button.active { background: #e8e8e8; color: #121212; }
+body.night input, body.night select { background: #2a2a2a; color: #e8e8e8; border-color: #555; }
+body.night li { border-color: #444; }
+body.night #messages, body.night #group-messages { border-color: #444; }
+body.night #messages .boss, body.night #group-messages .boss { background: #1e3a5f; }
+body.night .hint, body.night #sync { color: #aaa; }
+body.night .done { color: #999; }
+body.night .owner-bar { background: #1e1e1e; border-color: #444; }
+body.night .ceo-card { background: #2a2410; border-color: #e8e8e8; }
+body.night .room { background: #1a2b1a; border-color: #555; }
+body.night .zone { background: rgba(0,0,0,0.4); color: #bbb; border-color: #666; }
+body.night .avatar-name { background: rgba(0,0,0,0.85); color: #e8e8e8; }
+body.night .bubble { background: #2a2a2a; color: #e8e8e8; border-color: #888; }
+body.night .pov-banner { background: #3a1520; border-color: #e57373; }
+body.night .profile { background: #1e1e1e; border-color: #555; }
