@@ -96,6 +96,71 @@ API key gratis itu di kolom API key, simpan, lalu tekan **Tes Koneksi**.
 - **Versi web (PC) tetap simulasi lokal** di v2 — chat web tidak
   memanggil API AI. Koneksi AI hanya jalan di aplikasi Android.
 
+## v3 — Grup Chat Paralel + Majelis + Ruangan + Gateway MusangAPI
+
+v3 (versionCode 4, versionName "3.0"). Konsep lengkap di
+`konsep-kantor-virtual-v3.md` (diarsip ke Telegram).
+
+### Yang baru di v3
+
+- **Grup Chat Paralel** (menu Grup): grup multi-akun, mode
+  Paralel / Tinjauan / Estafet A2A, mention @nama, batch (maks 3 agent
+  per batch) + laporan per batch, cek status "aman?" — dijawab CEO dari
+  data terakhir (agent online, tugas, batch terakhir, koneksi GAGAL),
+  bukan karangan.
+- **Dashboard Majelis** (menu Majelis): bar Pemilik + antrean keputusan
+  (Setuju/Tolak), kartu CEO, pohon agent dengan counter tugas, seksi AI
+  eksternal dengan status jatah, statistik (anggota aktif, sidang hari
+  ini, total pesan), feed aktivitas, mode Malam.
+- **Ruangan** (menu Ruangan): denah 2.5D (Meja Kerja, Meeting Kaca,
+  Lounge, Game, Pantry Galon) — geser/zoom, ketuk nama agent untuk
+  profil + POV; sidang tampil saat 2+ agent mengerjakan satu tugas
+  yang sama.
+- **Koneksi MUSANG** (per agent, di Edit Agent): agent memanggil akun
+  Muse lewat gateway MusangAPI/GemuseAPI — pool akun, rotasi otomatis,
+  failover. Bukan pengganti provider v2 — opsi tambahan.
+
+### Perhatian upgrade v2 → v3 — baca dulu, Bos
+
+Room naik v2 → v3 (tambah kolom URL gateway). Proyek memakai
+`fallbackToDestructiveMigration()`, jadi **upgrade dari v2/v2.1 ke v3
+MENGHAPUS data lokal lama di HP** (agent, tugas, pesan lama) dan membuat
+ulang agent awal Rani/Budi/Sinta. Sama seperti upgrade v1 → v2 dulu.
+Kalau data lama penting, catat dulu sebelum update.
+
+### Gateway MusangAPI — cara pakai (ringkas)
+
+1. Gateway TIDAK disertakan sebagai kode di repo ini — pasang dari repo
+   resmi MusangAPI (Gebang Studio, lisensi MIT): lihat
+   `server/musangapi/README.md` untuk langkah dan atribusi. Jalur
+   gratis: Docker di server/VM, atau Termux di HP Bos sendiri (tanpa
+   VPS, tanpa kartu).
+2. Login satu per satu: pemilik akun login di muse.ai → impor sesi ke
+   gateway (extension / `gemuse login <nama>` / tempel di /admin) →
+   klik Tes di /admin. Ulangi untuk akun berikutnya, sampai 20. Tidak
+   ada yang menyerahkan password.
+3. Di aplikasi: Edit Agent → cara koneksi MUSANG → isi URL gateway
+   (default http://127.0.0.1:18610) + API key gateway (awalan m2a_...)
+   → Tes Koneksi.
+4. Kalau gateway mati / sesi habis, agent tampil GAGAL dengan pesan
+   errornya — bukan pura-pura berhasil. Failover antar akun diurus
+   gateway.
+
+### Catatan jujur v3
+
+- Gateway MusangAPI tidak resmi (bukan dari Meta): memakai Chrome
+  headless + CDP + cookie sesi. Kalau Meta mengubah halaman muse.ai,
+  gateway bisa rusak. Cookie = akses penuh ke akun — server gateway
+  harus privat (127.0.0.1), jangan dibuka ke internet, key m2a_ jangan
+  disebar.
+- Gateway butuh mesin yang selalu nyala (server/HP). Tanpa gateway,
+  agent MUSANG tidak bisa menjawab — agent lain (Lokal/API/Email)
+  tetap jalan.
+- Jawaban pertama dari gateway biasanya 7–15 detik; gambar ~30 detik;
+  video 1–3 menit. Kuota tetap kepakai per akun Muse.
+- Versi web (PC) tetap simulasi lokal — grup/Majelis/ruangan di web
+  memakai data localStorage, tidak memanggil gateway.
+
 ## Cara dapat APK-nya (build di GitHub)
 
 1. Buat repo baru di GitHub (mis. `kantor-virtual`), kosong saja.
@@ -135,13 +200,19 @@ GitHub di atas yang tidak butuh wrapper.
 
 ```
 app/src/main/java/com/kantorvirtual/app/
-  MainActivity.kt        # Dashboard, Agent, Chat (Jetpack Compose)
+  MainActivity.kt        # Dashboard, Agent, Chat + v3: Grup, Majelis, Ruangan (Jetpack Compose)
   ui/AppViewModel.kt     # tambah / edit / hapus / keluar / refresh / perintah / tes koneksi
-  data/Database.kt       # Room v2: Agent + connectionType/provider/email/apiKey/model/status
+                         # + v3: mode kerja, batch, antrean keputusan, mode Malam, "aman?"
+  data/Database.kt       # Room v3: Agent + connectionType/provider/email/apiKey/model/status
+                         # + gatewayUrl (MUSANG)
   engine/AgentEngine.kt  # penugasan + balasan (v2: AI kalau terhubung, lokal kalau belum)
+                         # + v3: mode Paralel / Tinjauan / Estafet A2A
   engine/LlmClient.kt    # v2: panggil API Gemini / OpenAI / Claude / Custom (HttpURLConnection)
+                         # + v3: MUSANG (gateway MusangAPI, model muse-spark)
 .github/workflows/build-apk.yml   # build APK otomatis di GitHub
+server/musangapi/README.md  # v3: dokumentasi gateway MusangAPI (kode gateway dipasang dari repo resmi)
 web/                     # versi browser untuk PC (index.html, app.js, style.css)
+                         # v3: Grup Chat + Majelis + Ruangan (simulasi lokal)
 ```
 
 ## Yang masih perlu keputusan Bos
