@@ -14,6 +14,9 @@
     <button id="tab-dashboard" class="active">Dashboard</button>
     <button id="tab-agents">Agent</button>
     <button id="tab-chat">Chat</button>
+    <button id="tab-group">Grup Chat</button>
+    <button id="tab-majelis">Majelis</button>
+    <button id="tab-ruangan">Ruangan</button>
     <button id="refresh">⟳ Refresh</button>
   </nav>
 </header>
@@ -33,6 +36,7 @@
         <option value="LOKAL">Lokal (simulasi)</option>
         <option value="EMAIL">Email (penautan akun)</option>
         <option value="API">API (API key)</option>
+        <option value="MUSANG">MusangAPI (gateway)</option>
       </select>
       <select id="agent-provider" title="Provider AI">
         <option value="GEMINI">Gemini (Gratis)</option>
@@ -41,11 +45,19 @@
         <option value="OPENAI">OpenAI</option>
         <option value="CLAUDE">Claude</option>
         <option value="CUSTOM">Custom</option>
+        <option value="MUSE">Muse (lewat gateway)</option>
       </select>
       <input id="agent-email" placeholder="Email akun AI (mode Email)">
+      <input id="agent-gateway-url" placeholder="URL gateway (mode MusangAPI)" value="http://127.0.0.1:18610">
+      <input id="agent-gateway-key" placeholder="API key gateway (mode MusangAPI)" autocomplete="off">
       <button type="submit">+ Tambah Akun Agent</button>
     </form>
-    <p class="hint">Versi web v2: chat di sini tetap simulasi lokal, tidak memanggil API AI. Koneksi AI hanya jalan di aplikasi Android.</p>
+    <p class="hint">MusangAPI: login satu per satu — pemilik akun login di muse.ai, impor sesi ke gateway (/admin), klik Tes. Tanpa password.</p>
+    <p>
+      <label>URL gateway: <input id="gateway-url" value="http://127.0.0.1:18610"></label>
+      <a id="gateway-admin" href="http://127.0.0.1:18610/admin" target="_blank" rel="noopener">Buka Admin Gateway (/admin)</a>
+    </p>
+    <p class="hint">Versi web v3: chat di sini tetap simulasi lokal, tidak memanggil API AI. Koneksi AI hanya jalan di aplikasi Android atau lewat gateway MusangAPI.</p>
     <ul id="agents"></ul>
   </section>
   <section id="view-chat" hidden>
@@ -56,6 +68,69 @@
       <input id="chat-input" placeholder="Perintah untuk agent..." autocomplete="off">
       <button type="submit">Kirim</button>
     </form>
+  </section>
+  <section id="view-group" hidden>
+    <h2>Grup Chat</h2>
+    <p class="hint">Banyak agent kerja bareng di satu grup. Pilih mode kerja, pilih anggota, lalu kirim pesan. Ketik <strong>aman?</strong> buat cek status dari data terakhir.</p>
+    <div class="mode-chips" id="mode-chips">
+      <button type="button" data-mode="Paralel" class="mode-chip">Paralel</button>
+      <button type="button" data-mode="Tinjauan" class="mode-chip">Tinjauan</button>
+      <button type="button" data-mode="Estafet A2A" class="mode-chip">Estafet A2A</button>
+    </div>
+    <p>
+      <label>Anggota:
+        <select id="group-member">
+          <option value="SEMUA">Semua anggota</option>
+          <option value="OTOMATIS">Otomatis</option>
+        </select>
+      </label>
+    </p>
+    <div id="group-messages"></div>
+    <form id="group-form">
+      <input id="group-input" placeholder="Pesan grup. Gunakan @ untuk menyebut agent..." autocomplete="off">
+      <button type="submit">Kirim</button>
+    </form>
+    <h3>Batch</h3>
+    <form id="batch-form">
+      <input id="batch-title" placeholder="Judul batch, contoh: Batch 15 IG" required>
+      <button type="submit">Mulai Batch</button>
+    </form>
+    <p class="hint">Satu batch dikerjakan maks 3 agent online secara paralel. Laporannya masuk ke chat grup.</p>
+    <ul id="batches"></ul>
+  </section>
+  <section id="view-majelis" hidden>
+    <h2>Majelis</h2>
+    <div id="owner-bar" class="owner-bar"></div>
+    <div id="ceo-card" class="ceo-card"></div>
+    <h3>Antrean Keputusan</h3>
+    <form id="decision-form">
+      <input id="decision-title" placeholder="Ajukan keputusan untuk Bos..." required>
+      <button type="submit">Ajukan</button>
+    </form>
+    <ul id="decisions"></ul>
+    <h3>Pohon Agent</h3>
+    <ul id="tree"></ul>
+    <h3>AI Eksternal</h3>
+    <ul id="external"></ul>
+    <h3>Statistik</h3>
+    <p id="stats"></p>
+    <h3>Aktivitas</h3>
+    <ul id="activity"></ul>
+    <button id="night-toggle" type="button">🌙 Mode Malam</button>
+  </section>
+  <section id="view-ruangan" hidden>
+    <h2>Ruangan</h2>
+    <p id="pov-banner" class="pov-banner" hidden></p>
+    <div id="room" class="room">
+      <div class="zone" data-zone="Meja Kerja" style="left:4%;top:6%;width:44%;height:36%;">Meja Kerja</div>
+      <div class="zone" data-zone="Meeting Kaca" style="left:52%;top:6%;width:44%;height:36%;">Meeting Kaca</div>
+      <div class="zone" data-zone="Lounge" style="left:4%;top:50%;width:28%;height:42%;">Lounge</div>
+      <div class="zone" data-zone="Game" style="left:36%;top:50%;width:28%;height:42%;">Game</div>
+      <div class="zone" data-zone="Pantry Galon" style="left:68%;top:50%;width:28%;height:42%;">Pantry Galon</div>
+      <div id="avatars"></div>
+    </div>
+    <div id="profile" class="profile" hidden></div>
+    <p class="hint">Ketuk avatar atau nama agent buat lihat profilnya. Agent yang sedang sidang berkumpul di Meeting Kaca.</p>
   </section>
 </main>
 <p id="sync">Belum pernah disinkron</p>
