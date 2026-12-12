@@ -13,8 +13,8 @@ android {
         applicationId = "com.kantorvirtual.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 6
-        versionName = "4.0"
+        versionCode = 7
+        versionName = "1.0"
     }
 
     buildTypes {

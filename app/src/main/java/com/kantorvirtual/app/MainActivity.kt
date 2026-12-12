@@ -48,6 +48,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,6 +61,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -90,6 +92,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -612,7 +615,7 @@ private fun LayarPengaturan(
             )
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("Kantor Virtual 4.0", fontWeight = FontWeight.SemiBold, color = Navy)
+                Text("Kantor Virtual 1.0", fontWeight = FontWeight.SemiBold, color = Navy)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Slot akun native: ketuk Tambahkan Akun, login langsung " +
@@ -814,8 +817,19 @@ private fun LayarWebAkun(
 ) {
     var webView by remember(slot.id) { mutableStateOf<WebView?>(null) }
     var progres by remember(slot.id) { mutableIntStateOf(0) }
+    var tampilSinkron by remember(slot.id) { mutableStateOf(true) }
     var callbackFile by remember {
         mutableStateOf<ValueCallback<Array<Uri>>?>(null)
+    }
+
+    // Layar sinkron seperti di video: tampil selama halaman muse.ai
+    // dimuat, hilang sendiri saat selesai, atau dilewati manual.
+    LaunchedEffect(progres) {
+        if (progres >= 100) tampilSinkron = false
+    }
+    LaunchedEffect(slot.id) {
+        delay(12_000)
+        tampilSinkron = false
     }
     val peluncurFile = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -881,6 +895,7 @@ private fun LayarWebAkun(
                 color = Ungu
             )
         }
+        Box(modifier = Modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -957,6 +972,41 @@ private fun LayarWebAkun(
                 }
             }
         )
+        if (tampilSinkron) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFFB9B0E4),
+                                Color(0xFFDCD6F2),
+                                Color(0xFFF0EBFA)
+                            )
+                        )
+                    )
+                    .padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CircularProgressIndicator(color = Ungu)
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    "Menyinkronkan pemakaian…",
+                    color = Navy,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(slot.nama, color = AbuTeks, fontSize = 14.sp)
+                Spacer(Modifier.height(24.dp))
+                OutlinedButton(onClick = { tampilSinkron = false }) {
+                    Text("Lewati", color = Navy)
+                }
+            }
+        }
+        }
     }
 }
 
