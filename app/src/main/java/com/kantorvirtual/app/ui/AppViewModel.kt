@@ -129,6 +129,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Refresh: baca ulang data lokal, catat waktu sinkron terakhir, lalu
      * tes koneksi tiap agent ONLINE yang punya apiKey — satu per satu,
      * supaya tidak membanjiri API. Statusnya tersimpan di agent.
+     *
+     * Agent MUSANG yang gateway + key-nya sama cukup dites SEKALI:
+     * tes koneksi itu panggilan chat sungguhan lewat akun Muse di pool
+     * gateway, jadi mengetes tiap agent satu-satu cuma membakar kuota
+     * dan waktu (7–15 detik per tes) untuk hasil yang pasti sama.
+     * Hasil tes pertama disalin ke agent MUSANG lain di gateway itu.
      */
     fun refresh() {
         viewModelScope.launch {
@@ -137,8 +143,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _lastSync.value = "Terakhir disinkron: " +
                 java.text.SimpleDateFormat("HH:mm, dd MMM yyyy", java.util.Locale("id"))
                     .format(java.util.Date())
+            val musangResults = mutableMapOf<String, Pair<Boolean, String>>()
             agents.value.filter { it.status == "ONLINE" && it.hasAiConnection() }
-                .forEach { agent -> checkConnection(agent, announce = false) }
+                .forEach { agent ->
+                    if (agent.connectionType == "MUSANG") {
+                        val key = LlmClient.gatewayBaseUrl(agent) + "|" + agent.apiKey.trim()
+                        val cached = musangResults[key]
+                        if (cached != null) {
+                            applyConnectionResult(agent, cached.first, cached.second)
+                            return@forEach
+                        }
+                        musangResults[key] = checkConnection(agent, announce = false)
+                    } else {
+                        checkConnection(agent, announce = false)
+                    }
+                }
             _busy.value = false
         }
     }
@@ -206,15 +225,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Tes koneksi satu agent; kembalikan true kalau TERHUBUNG. */
-    private suspend fun checkConnection(agent: AgentEntity, announce: Boolean): Boolean {
+    /** Simpan hasil tes koneksi ke satu agent (tanpa mengetes ulang). */
+    private suspend fun applyConnectionResult(agent: AgentEntity, ok: Boolean, error: String) {
+        val fresh = db.agentDao().getAgent(agent.id) ?: agent
+        db.agentDao().update(
+            if (ok) {
+                fresh.copy(connectionStatus = "TERHUBUNG", lastError = "")
+            } else {
+                fresh.copy(connectionStatus = "GAGAL", lastError = error.take(200))
+            }
+        )
+    }
+
+    /** Tes koneksi satu agent; kembalikan (TERHUBUNG?, pesan error). */
+    private suspend fun checkConnection(
+        agent: AgentEntity,
+        announce: Boolean
+    ): Pair<Boolean, String> {
         val fresh = db.agentDao().getAgent(agent.id) ?: agent
         if (!fresh.hasAiConnection()) {
-            val updated = fresh.copy(
-                connectionStatus = "GAGAL",
-                lastError = "API key belum diisi. Lengkapi di Edit Agent, Bos."
-            )
-            db.agentDao().update(updated)
+            val error = "API key belum diisi. Lengkapi di Edit Agent, Bos."
+            applyConnectionResult(fresh, ok = false, error = error)
             if (announce) {
                 db.messageDao().insert(
                     MessageEntity(
@@ -223,19 +254,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
-            return false
+            return false to error
         }
         val result = LlmClient.testConnection(fresh)
         val ok = result.isSuccess
-        val updated = if (ok) {
-            fresh.copy(connectionStatus = "TERHUBUNG", lastError = "")
-        } else {
-            fresh.copy(
-                connectionStatus = "GAGAL",
-                lastError = (result.exceptionOrNull()?.message ?: "Gagal").take(200)
-            )
-        }
-        db.agentDao().update(updated)
+        val error = if (ok) "" else (result.exceptionOrNull()?.message ?: "Gagal")
+        applyConnectionResult(fresh, ok, error)
         if (announce) {
             db.messageDao().insert(
                 MessageEntity(
@@ -243,12 +267,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     text = if (ok) {
                         "Tes koneksi ${fresh.name} berhasil: TERHUBUNG (${fresh.provider})."
                     } else {
-                        "Tes koneksi ${fresh.name} gagal: ${updated.lastError}"
+                        "Tes koneksi ${fresh.name} gagal: ${error.take(200)}"
                     }
                 )
             )
         }
-        return ok
+        return ok to error
     }
 
     /** Hapus agent beserta tugasnya (pesan chat tetap tersimpan). */

@@ -65,12 +65,41 @@ object LlmClient {
 
     private const val TIMEOUT_MS = 60_000
 
+    /** Gateway MUSANG menggerakkan browser muse.ai, jadi jawaban bisa
+     * jauh lebih lama dari API biasa (pertama 7–15 detik, tugas berat
+     * bisa semenit lebih). Timeout baca khusus MUSANG dibuat longgar
+     * supaya tugas yang sedang jalan tidak diputus di tengah. */
+    private const val MUSANG_TIMEOUT_MS = 180_000
+
     /** Base URL default gateway MusangAPI (jalan di HP/server sendiri). */
     const val DEFAULT_GATEWAY_URL = "http://127.0.0.1:18610"
 
-    /** Base URL gateway agent ini (kolom URL gateway, kosong = default). */
-    fun gatewayBaseUrl(agent: AgentEntity): String =
-        agent.gatewayUrl.trim().ifBlank { DEFAULT_GATEWAY_URL }.trimEnd('/')
+    /**
+     * Base URL gateway agent ini (kolom URL gateway, kosong = default).
+     * Dinormalkan supaya tempelan yang wajar tetap jalan: tanpa skema
+     * ("127.0.0.1:18610") ditambah "http://", dan akhiran halaman
+     * gateway yang sering ditempel dari panduan ("/chat", "/admin",
+     * "/v1", "/v1/chat/completions") dibuang — endpoint API-nya
+     * ditambahkan sendiri di [chat].
+     */
+    fun gatewayBaseUrl(agent: AgentEntity): String {
+        var url = agent.gatewayUrl.trim().ifBlank { DEFAULT_GATEWAY_URL }.trimEnd('/')
+        if (!url.contains("://")) url = "http://$url"
+        val suffixes = listOf(
+            "/v1/chat/completions", "/chat/completions", "/v1", "/chat", "/admin"
+        )
+        var stripped = true
+        while (stripped) {
+            stripped = false
+            for (suffix in suffixes) {
+                if (url.endsWith(suffix)) {
+                    url = url.dropLast(suffix.length).trimEnd('/')
+                    stripped = true
+                }
+            }
+        }
+        return url
+    }
 
     fun systemPrompt(agent: AgentEntity): String =
         "Kamu adalah ${agent.name}, ${agent.role} di Kantor Virtual. " +
@@ -124,7 +153,8 @@ object LlmClient {
                 // gateway (m2a_...). Pool/failover diurus gateway.
                 "MUSANG" -> chatOpenAiCompatible(
                     gatewayBaseUrl(agent) + "/v1/chat/completions",
-                    agent.apiKey, "muse-spark", system, userPrompt
+                    agent.apiKey, "muse-spark", system, userPrompt,
+                    timeoutMs = MUSANG_TIMEOUT_MS
                 )
                 "CUSTOM" -> {
                     val modelField = agent.model.trim()
@@ -194,7 +224,8 @@ object LlmClient {
         model: String,
         system: String,
         userPrompt: String,
-        extraHeaders: Map<String, String> = emptyMap()
+        extraHeaders: Map<String, String> = emptyMap(),
+        timeoutMs: Int = TIMEOUT_MS
     ): String {
         val body = JSONObject().apply {
             put("model", model)
@@ -218,7 +249,8 @@ object LlmClient {
         val response = postJson(
             endpoint,
             mapOf("Authorization" to "Bearer ${apiKey.trim()}") + extraHeaders,
-            body.toString()
+            body.toString(),
+            timeoutMs
         )
         val text = response.optJSONArray("choices")
             ?.optJSONObject(0)
@@ -265,12 +297,15 @@ object LlmClient {
     private fun postJson(
         urlString: String,
         headers: Map<String, String>,
-        body: String
+        body: String,
+        timeoutMs: Int = TIMEOUT_MS
     ): JSONObject {
         val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
-            connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
+            // Sambungnya harus cepat gagal; yang boleh lama itu nunggu
+            // jawaban (gateway MUSANG menggerakkan browser).
+            connectTimeout = minOf(timeoutMs, 15_000)
+            readTimeout = timeoutMs
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             headers.forEach { (key, value) -> setRequestProperty(key, value) }
@@ -289,8 +324,17 @@ object LlmClient {
         } catch (e: IllegalStateException) {
             throw e
         } catch (e: Exception) {
+            // Gateway lokal yang mati bukan masalah internet — arahkan
+            // Bos ke Termux, bukan ke Wi-Fi.
+            val local = urlString.contains("127.0.0.1") || urlString.contains("localhost")
+            val hint = if (local) {
+                "Gateway lokal tidak menjawab, Bos — pastikan Termux jalan " +
+                    "dan gateway nyala (gemuse start), lalu coba lagi."
+            } else {
+                "Cek internet, Bos."
+            }
             throw IllegalStateException(
-                "Tidak bisa menghubungi AI (${e.message ?: "koneksi gagal"}). Cek internet, Bos.",
+                "Tidak bisa menghubungi AI (${e.message ?: "koneksi gagal"}). $hint",
                 e
             )
         } finally {
