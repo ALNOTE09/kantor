@@ -152,13 +152,55 @@ interface MessageDao {
     suspend fun clearAll()
 }
 
+/**
+ * v4 — slot akun Muse (model MuseNatix): satu slot = satu profil WebView
+ * terpisah yang membuka https://muse.ai/ di dalam aplikasi. Login
+ * dilakukan pemilik akun langsung di halaman resmi muse.ai (OAuth/login
+ * native), BUKAN API key manual, BUKAN tempel cookie. Cookie/sesi tiap
+ * slot tersimpan di profil WebView-nya sendiri (profileName), tidak
+ * dicampur antar akun dan tidak pernah diminta passwordnya.
+ * terakhirDipakai = 0 berarti slot belum pernah dibuka/login.
+ */
+@Entity(tableName = "akun_slots")
+data class AkunSlotEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nama: String,
+    /** Nama profil WebView (androidx.webkit ProfileStore) untuk slot ini. */
+    val profileName: String,
+    /** Terakhir slot dibuka (epoch ms); 0 = belum pernah dibuka. */
+    val terakhirDipakai: Long = 0,
+    val dibuat: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface AkunSlotDao {
+    @Query("SELECT * FROM akun_slots ORDER BY dibuat ASC")
+    fun observeSlots(): Flow<List<AkunSlotEntity>>
+
+    @Insert
+    suspend fun insert(slot: AkunSlotEntity): Long
+
+    @Update
+    suspend fun update(slot: AkunSlotEntity)
+
+    @Query("DELETE FROM akun_slots WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("SELECT COUNT(*) FROM akun_slots")
+    suspend fun count(): Int
+}
+
 @Database(
-    entities = [AgentEntity::class, TaskEntity::class, MessageEntity::class],
-    version = 3,
+    entities = [
+        AgentEntity::class, TaskEntity::class, MessageEntity::class,
+        AkunSlotEntity::class
+    ],
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun agentDao(): AgentDao
     abstract fun taskDao(): TaskDao
     abstract fun messageDao(): MessageDao
+    abstract fun akunSlotDao(): AkunSlotDao
 }

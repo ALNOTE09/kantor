@@ -13,8 +13,8 @@ android {
         applicationId = "com.kantorvirtual.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 5
-        versionName = "3.1"
+        versionCode = 6
+        versionName = "4.0"
     }
 
     buildTypes {
@@ -66,6 +66,9 @@ dependencies {
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
+
+    // v4: profil WebView terpisah per slot akun Muse (cookie/sesi sendiri-sendiri)
+    implementation("androidx.webkit:webkit:1.12.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
